@@ -1,73 +1,73 @@
 {
-  "next_expect": 2026332,
+  "next_expect": 2026333,
   "top12": [
     {
       "rank": 1,
       "zodiac": "兔",
-      "score": 0.15
+      "score": 0.151
     },
     {
       "rank": 2,
-      "zodiac": "雞",
-      "score": 0.1116
+      "zodiac": "羊",
+      "score": 0.1165
     },
     {
       "rank": 3,
-      "zodiac": "鼠",
-      "score": 0.1094
+      "zodiac": "虎",
+      "score": 0.1152
     },
     {
       "rank": 4,
-      "zodiac": "馬",
-      "score": 0.1062
+      "zodiac": "猴",
+      "score": 0.1059
     },
     {
       "rank": 5,
-      "zodiac": "蛇",
-      "score": 0.1057
+      "zodiac": "牛",
+      "score": 0.1039
     },
     {
       "rank": 6,
-      "zodiac": "狗",
-      "score": 0.1041
+      "zodiac": "蛇",
+      "score": 0.1026
     },
     {
       "rank": 7,
-      "zodiac": "羊",
-      "score": 0.1038
+      "zodiac": "馬",
+      "score": 0.101
     },
     {
       "rank": 8,
-      "zodiac": "虎",
-      "score": 0.1026
+      "zodiac": "狗",
+      "score": 0.101
     },
     {
       "rank": 9,
       "zodiac": "豬",
-      "score": 0.1006
+      "score": 0.1009
     },
     {
       "rank": 10,
-      "zodiac": "牛",
-      "score": 0.0999
+      "zodiac": "龍",
+      "score": 0.0983
     },
     {
       "rank": 11,
-      "zodiac": "龍",
-      "score": 0.0999
+      "zodiac": "雞",
+      "score": 0.0969
     },
     {
       "rank": 12,
-      "zodiac": "猴",
-      "score": 0.0973
+      "zodiac": "鼠",
+      "score": 0.0967
     }
   ],
   "kill": [
-    "猴",
-    "龍"
+    "鼠",
+    "雞"
   ],
   "confidence": "S级（强信）",
   "top1_acc": "32%~38%",
   "top3_acc": "86%~103%",
-  "updated_at": "2026-11-28 20:12:42"
+  "updated_at": "2026-11-28 22:18:03"
 }
