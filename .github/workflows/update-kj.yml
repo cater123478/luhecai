@@ -3,7 +3,7 @@ name: update-kj
 on:
   schedule:
     # 每天 UTC 14:00（北京时间 22:00）跑一次，可按需调整
-    - cron: "30 2,8,21 * * *"
+    - cron: "35 2,8,21 * * *"
   workflow_dispatch: {}
 
 permissions:
