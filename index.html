@@ -1555,7 +1555,7 @@ async function showTmHistory(){
     await silentUpdateMissingResults(list);
     let html = `<div class="card tm">📊 历史投注结果 ${list.length}期<br>`;
     list.forEach(i=>{
-      html += `<div style="margin-bottom:10px;">${i.expect}期`;
+      html += `<div style="margin-bottom:10px;">${parseInt(String(i.expect).slice(-3), 10)}期`;
       
       // 如果open为null，显示待更新提示
       if (i.open === null || i.open === undefined) {
