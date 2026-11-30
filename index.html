@@ -466,7 +466,7 @@ async function showTmAnalysis(forceUpdate=false){
     };
 
     // ⭐ 统一保存到两个存储（保持同步）+ 云端同步
-    saveHot15History(hot15, latest, history, zodiacs);  // ★ 传入生肖
+    await saveHot15History(hot15, latest, history, zodiacs);  // ★ 传入生肖
     
     // ⭐ 直接传给renderTm，不再让它重新计算
     await renderTm(currentAnalysis, currentPeriod, {nums: hot15, zodiacNums: zodiacs, isCloud: isCloud});
@@ -594,7 +594,9 @@ async function updateResult(latest){
                 item.hitTop  = item.top ? item.top.map(n => String(n)).includes(String(openNum)) : false;
                 item.hit = item.hitTop;
                 // ⭐ 生肖命中
-                item.hitZodiac = item.zodiacNums ? item.zodiacNums.includes(getZodiac(openNum)) : false;            }
+                // item.hitZodiac = item.zodiacNums ? item.zodiacNums.includes(getZodiac(openNum)) : false;
+                item.hitZodiac = item.zodiacNums ? item.zodiacNums.some(z => (z.zodiac || z) === getZodiac(openNum)) : false;
+            }
         }
     });
     if(!found){
@@ -772,11 +774,11 @@ async function getRecentlyRecommendedColdNums(periods = 2) {
                 if (level === 'cold') {
                     recommendedColdNums.push(Number(numObj));
                 }
-                });
-            }
-        });
+            });
+        }
+    });
 
-        return [...new Set(recommendedColdNums)];  // 去重
+    return [...new Set(recommendedColdNums)];  // 去重
 }
 
 async function unifiedSelect(statsData, config = {}, rotateFactor = 0) {
@@ -1674,9 +1676,11 @@ async function silentUpdateMissingResults(list) {
                     // 验证特码是否有效（1-49）
                     if (teCode >= 1 && teCode <= 49) {
                         item.open = teCode;
-                        item.hitNums = item.nums.includes(item.open);
-                        let openZodiac = getZodiac(item.open);
-                        item.hitZodiac = (item.zodiacNums || []).includes(openZodiac);
+                        // item.hitNums = item.nums.includes(item.open);
+                        // let openZodiac = getZodiac(item.open);
+                        // item.hitZodiac = (item.zodiacNums || []).includes(openZodiac);
+                        item.hitNums = (item.nums || []).some(n => Number(n.num || n) === Number(item.open));
+                        item.hitZodiac = (item.zodiacNums || []).some(z => (z.zodiac || z) === getZodiac(item.open));
                         updated = true;
                     } else {
                         // 特码无效，跳过

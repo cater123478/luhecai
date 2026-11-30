@@ -1025,7 +1025,7 @@ async function genTrendRecommend() {
             </span>`;
         }).join('');
 
-        let histRes = await fetch('./zodiac_prediction/recommend_history.json?t=' + Date.now());
+        let histRes = await fetch('./zodiac_prediction/recommend_history_2026.json?t=' + Date.now());
         let hist = histRes.ok ? await histRes.json() : [];
         let recent10 = hist.slice(-10).reverse();
 

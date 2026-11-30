@@ -22,7 +22,7 @@ idx_to_zodiac = {i: z for i, z in enumerate(zodiacs)}
 WINDOW_SIZE = 15
 BASE_DIR = os.path.dirname(__file__)
 OUT = os.path.join(BASE_DIR, "result.json")
-HIST_FILE = os.path.join(os.path.dirname(__file__), "recommend_history.json")
+HIST_FILE = os.path.join(os.path.dirname(__file__), "recommend_history_2026.json")
 CST = timezone(timedelta(hours=8))
 
 def load_hist():
@@ -32,7 +32,7 @@ def load_hist():
     return []
 
 def save_hist(hist):
-    hist = hist[-50:]
+    # hist = hist[-50:]
     with open(HIST_FILE, "w", encoding="utf-8") as f:
         f.write("[\n")
         f.write(",\n".join(json.dumps(r, ensure_ascii=False) for r in hist))
