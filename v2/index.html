@@ -96,12 +96,39 @@ function formatNums(nums){
     }).join('');
 }
 
-function updateMarquee(latest){
-    let el = document.getElementById('marqueeText');
-    let base = '📊 自动同步最新开奖，每日生成一次分析结果';
-    if(!latest){ el.innerHTML = base + '　　' + base; return; }
-    let text = `${base}　　📢 最新开奖：${parseInt(String(latest.qishu).slice(-3),10)}期（${latest.date}）${formatNums(latest.num)}`;
-    el.innerHTML = text + '　　' + text;
+async function updateMarquee(latestData) {
+    let base = "📊 自动同步最新开奖，每日仅生成一次分析结果";
+    let el = document.getElementById("marqueeText");
+
+    if (!latestData) {
+        el.innerHTML = base + "　　" + base;
+        try {
+            let raw = await fetchKj();
+            if (raw && raw[0]) {
+                latestData = raw[0];
+            } else {
+                return;
+            }
+        } catch (e) {
+            return;
+        }
+    }
+
+    try {
+        let latest = latestData;
+        let lastId = localStorage.getItem("marqueeLastId");
+        let numsHtml = formatNums(latest.num);
+        let text = "";
+        if (lastId != latest.qishu) {
+            text = `${base}　　<span class="highlight">🆕 新开奖：${latest.qishu}期（${latest.date}）${numsHtml}</span>`;
+            localStorage.setItem("marqueeLastId", latest.qishu);
+        } else {
+            text = `${base}　　📢 最新开奖：${latest.qishu}期（${latest.date}）${numsHtml}`;
+        }
+        el.innerHTML = text + "　　" + text;
+    } catch (e) {
+        el.innerHTML = base + "　　" + base;
+    }
 }
 
 async function loadHistory(){
