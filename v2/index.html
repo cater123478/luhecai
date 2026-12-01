@@ -21,7 +21,7 @@ h2{text-align:center;}
 .mq-normal{background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.3);padding:2px 6px;}
 .mq-tm{background:#ff5722;font-weight:bold;transform:scale(1.25);box-shadow:0 0 6px rgba(255,87,34,0.7);margin-left:15px;}
 .rec-row{margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed #eee;}
-.rec-hit{color:#fff;background:#e91e63;padding:1px 6px;border-radius:4px;font-weight:bold;}
+.rec-hit{color: #faee13;background:#e91e63;padding:1px 6px;border-radius:4px;font-weight:bold;}
 .rec-miss{color:#999;}
 </style>
 </head>
@@ -32,8 +32,8 @@ h2{text-align:center;}
 <button class="btn btn-data" onclick="loadHistory()">📥 获取历史开奖数据</button>
 
 <div style="display:flex;gap:10px;margin-top:10px;">
-    <button class="btn" onclick="window.location.href='filter.html'" style="flex:1;margin-top:0;background:linear-gradient(45deg,#4a148c,#7b1fa2);color:#fff;">🔍 筛选</button>
-    <button class="btn" onclick="window.location.href='liutouzu.html'" style="flex:1;margin-top:0;background:linear-gradient(45deg,#ff6f00,#ffb300);color:#fff;">投注工具</button>
+    <button class="btn" onclick="window.location.href='../filter.html'" style="flex:1;margin-top:0;background:linear-gradient(45deg,#4a148c,#7b1fa2);color:#fff;">🔍 筛选</button>
+    <button class="btn" onclick="window.location.href='../liutouzu.html'" style="flex:1;margin-top:0;background:linear-gradient(45deg,#ff6f00,#ffb300);color:#fff;">投注工具</button>
 </div>
 
 <div id="indexOut"></div>
@@ -42,6 +42,8 @@ h2{text-align:center;}
 <div id="toast"></div>
 
 <script>
+KJ_FILE = '../kj.json'
+RECOMMEND_FILE = '../recommend.json'
 const ZODIAC_MAP = {
     1:'马',2:'蛇',3:'龙',4:'兔',5:'虎',6:'牛',7:'鼠',8:'猪',9:'狗',10:'鸡',11:'猴',12:'羊',
     13:'马',14:'蛇',15:'龙',16:'兔',17:'虎',18:'牛',19:'鼠',20:'猪',21:'狗',22:'鸡',23:'猴',24:'羊',
@@ -81,8 +83,8 @@ async function fetchJsonl(url){
     return rows;
 }
 
-async function fetchKj(){ return await fetchJsonl('kj.json'); }
-async function fetchRecommend(){ return await fetchJsonl('recommend.json'); }
+async function fetchKj(){ return await fetchJsonl(KJ_FILE); }
+async function fetchRecommend(){ return await fetchJsonl(RECOMMEND_FILE); }
 
 function showToast(msg){
     let t = document.getElementById('toast');
@@ -163,7 +165,7 @@ async function showRecommend(){
         html += `<b>${parseInt(String(rec.expect).slice(-3),10)}期</b> `;
         if(open){
             html += `<span style="color:#999;font-size:12px;">开奖 ${open}（${openZodiac}）</span> `;
-            html += hitZodiac ? '<span class="rec-hit">✅生肖命中</span>' : '<span class="rec-miss">❌生肖未中</span>';
+            /*html += hitZodiac ? '<span class="rec-hit">✅生肖命中</span>' : '<span class="rec-miss">❌生肖未中</span>';*/
         }else{
             html += `<span style="color:#999;font-size:12px;">待开奖</span>`;
         }

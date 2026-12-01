@@ -5,8 +5,8 @@ from datetime import datetime
 LATEST_API = "https://macaumarksix.com/api/macaujc2.com"
 HISTORY_API = "https://history.macaumarksix.com/history/macaujc2/y/{year}"
 
-KJ_FILE = "kj.json"
-REC_FILE = "recommend.json"
+KJ_FILE = "../kj.json"
+REC_FILE = "../recommend.json"
 
 TRAD_TO_SIMP = {
     "馬": "马", "龍": "龙", "豬": "猪", "雞": "鸡", "牛": "牛", "猴": "猴",
@@ -31,23 +31,37 @@ def load_jsonl(path):
     rows = []
     try:
         with open(path, "r", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    rows.append(json.loads(line))
-                except Exception:
-                    pass
+            text = f.read().strip()
+        if not text:
+            return rows
+        try:
+            obj = json.loads(text)
+            if isinstance(obj, dict) and isinstance(obj.get("data"), list):
+                return obj["data"]
+            if isinstance(obj, list):
+                return obj
+        except Exception:
+            pass
+        for line in text.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rows.append(json.loads(line))
+            except Exception:
+                pass
     except Exception:
         pass
     return rows
 
 
-def save_jsonl(path, rows):
+def save_json(path, data):
+    lines = []
+    for row in data:
+        lines.append(json.dumps(row, ensure_ascii=False, separators=(",", ":")))
+    content = '{"data": [\n' + ",\n".join(lines) + "\n]}\n"
     with open(path, "w", encoding="utf-8") as f:
-        for row in rows:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        f.write(content)
 
 
 def parse_nums(num_str):
@@ -56,28 +70,34 @@ def parse_nums(num_str):
     return [int(x) for x in str(num_str).replace("+", "").split(",") if x.strip().isdigit()]
 
 
+def _extract_list(obj):
+    if isinstance(obj, list):
+        return obj
+    if isinstance(obj, dict):
+        data = obj.get("data", [])
+        if isinstance(data, list):
+            return data
+        if isinstance(data, dict):
+            return [data]
+    return []
+
 def fetch_latest():
     res = requests.get(LATEST_API, timeout=20)
     res.raise_for_status()
-    data = res.json().get("data", [])
-    if isinstance(data, dict):
-        data = [data]
-    return data
-
+    return _extract_list(res.json())
 
 def fetch_year(year):
     url = HISTORY_API.format(year=year)
     res = requests.get(url, timeout=30)
     res.raise_for_status()
-    data = res.json().get("data", [])
-    if isinstance(data, dict):
-        data = [data]
-    return data
+    return _extract_list(res.json())
 
 
 def normalize(items):
     out = []
     for item in items:
+        if not isinstance(item, dict):
+            continue
         qishu = str(item.get("expect") or item.get("qishu") or "").strip()
         num_str = str(item.get("openCode") or item.get("num") or "").strip()
         zodiac_str = str(item.get("zodiac") or "").strip()
@@ -317,18 +337,34 @@ def main():
     old_kj = load_jsonl(KJ_FILE)
     old_rec = load_jsonl(REC_FILE)
 
-    print("拉取历史开奖...")
-    kj = fetch_all_kj()
-    if not kj:
-        print("拉取失败，使用旧 kj.json")
+    # 1. 先调 LATEST_API 拿最新期号
+    latest_expect = None
+    try:
+        latest_items = normalize(fetch_latest())
+        if latest_items:
+            latest_expect = latest_items[0]["qishu"]
+    except Exception as e:
+        print("LATEST_API 调用失败:", e)
+
+    # 2. 判断 kj.json 是否已是最新
+    kj_latest = old_kj[0]["qishu"] if old_kj else None
+
+    if latest_expect and kj_latest == latest_expect:
+        print(f"kj.json 已是最新（{latest_expect}），跳过 HISTORY_API")
         kj = old_kj
-    if not kj:
-        print("无开奖数据，退出")
-        return
+    else:
+        print(f"kj.json 最新={kj_latest}，接口最新={latest_expect}，开始拉取历史...")
+        kj = fetch_all_kj()
+        if not kj:
+            print("拉取失败，使用旧 kj.json")
+            kj = old_kj
+        if not kj:
+            print("无开奖数据，退出")
+            return
+        save_json(KJ_FILE, kj)
+        print(f"kj.json 已更新，共 {len(kj)} 期")
 
-    save_jsonl(KJ_FILE, kj)
-    print(f"kj.json 已更新，共 {len(kj)} 期")
-
+    # 3. 后续逻辑统一用 kj
     latest_qishu = int(kj[0]["qishu"])
     current_period = latest_qishu + 1
 
@@ -345,25 +381,13 @@ def main():
 
     record = {
         "expect": current_period,
-        "zodiacNums": [
-            {
-                "zodiac": z["zodiac"],
-                "level": z["level"],
-                "score": round(z["score"], 2),
-                "category": z["category"],
-                "freq": z["freq"],
-                "freqRate": z["freqRate"],
-                "miss": z["miss"],
-                "consecutiveMiss": z["consecutiveMiss"],
-            }
-            for z in hot_zodiacs
-        ],
+        "zodiacNums": [{"zodiac": z["zodiac"]} for z in hot_zodiacs],
         "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }
 
     old_rec.insert(0, record)
     old_rec = old_rec[:30]
-    save_jsonl(REC_FILE, old_rec)
+    save_json(REC_FILE, old_rec)
     print(f"已生成 {current_period} 期生肖推荐：{[z['zodiac'] for z in hot_zodiacs]}")
 
 
