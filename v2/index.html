@@ -86,13 +86,6 @@ async function fetchJsonl(url){
 async function fetchKj(){ return await fetchJsonl(KJ_FILE); }
 async function fetchRecommend(){ return await fetchJsonl(RECOMMEND_FILE); }
 
-function showToast(msg){
-    let t = document.getElementById('toast');
-    t.innerText = msg;
-    t.classList.add('show');
-    setTimeout(()=>t.classList.remove('show'), 2000);
-}
-
 function formatNums(nums){
     return nums.split(',').map((n,idx)=>{
         let num = parseInt(n);
@@ -129,12 +122,11 @@ async function loadHistory(){
     box.innerHTML = html;
 }
 
-async function showRecommend(){
+async function showRecommend(kjList) {
+    if (!kjList) kjList = await fetchKj();
     let box = document.getElementById('tmOut');
     box.innerHTML = '⏳ 加载推荐中...';
-
     let recList = await fetchRecommend();
-    let kjList = await fetchKj();
 
     let kjMap = {};
     kjList.forEach(item=>{
@@ -180,12 +172,14 @@ async function showRecommend(){
     box.innerHTML = html;
 }
 
-async function init(){
-    try{
+async function init() {
+    try {
         let kj = await fetchKj();
-        if(kj.length) updateMarquee(kj[0]);
-    }catch(e){}
-    await showRecommend();
+        if (kj.length) updateMarquee(kj[0]);
+        await showRecommend(kj);   // 把 kj 传进去，避免 showRecommend 再拉一次
+    } catch (e) {
+        updateMarquee(null);
+    }
 }
 init();
 </script>
