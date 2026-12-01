@@ -519,6 +519,13 @@ let comboStatMode = false;
 
 function toggleComboStatMode(cb) {
     comboStatMode = cb.checked;
+    // 改提示词
+    let input = document.getElementById('parseInput');
+    if (input) {
+        input.placeholder = comboStatMode
+            ? '如：肉菜 右肖 前肖，天 左 前等分类标签组合'
+            : '如：1,3 5 或 马 蛇 龙 或混合输入';
+    }
 
     let sw = document.getElementById('comboStatSwitch');
     let knob = sw ? sw.querySelector('span') : null;
@@ -557,7 +564,7 @@ function parseComboStats() {
     let out = document.getElementById('parseResult');
 
     if (!raw) {
-        out.innerHTML = `<div style="color:#94a3b8;font-size:13px;">请输入组合条件，每行一组，如：肉菜 右肖 前肖</div>`;
+        out.innerHTML = `<div style="color:#94a3b8;font-size:13px;">请输入组合条件，多组逗号分隔，如：肉 天，前 野</div>`;
         return;
     }
 
@@ -616,7 +623,7 @@ function parseComboStats() {
     }));
 
     if (list.length === 0) {
-        out.innerHTML = `<div style="color:#ef4444;font-size:13px;">❌ 所有组合均无符合生肖</div>`;
+        out.innerHTML = `<div style="color:#ef4444;font-size:13px;">❌ 请输入正确分类标签（如天 左 野，草 右 前）等组合</div>`;
         return;
     }
 
@@ -630,9 +637,9 @@ function parseComboStats() {
     let rows = list.map(item => {
         let srcHtml = item.sources.map(s => `<span class="num-chip" style="margin:1px 2px;">${s}</span>`).join(' ');
         return `<tr>
-            <td><b style="font-size:15px;">${item.zodiac}</b></td>
-            <td>${item.count} 次</td>
-            <td style="text-align:left;">${srcHtml}</td>
+            <td style="text-align:center;"><b style="font-size:15px;">${item.zodiac}</b></td>
+            <td style="text-align:center;">${item.count} 次</td>
+            <td style="text-align:center;">${srcHtml}</td>
         </tr>`;
     }).join('');
 
