@@ -83,7 +83,20 @@ async function fetchJsonl(url){
     return rows;
 }
 
-async function fetchKj(){ return await fetchJsonl(KJ_FILE); }
+let kjCache = null;
+let kjCacheTime = 0;
+const KJ_CACHE_TTL = 5 * 60 * 1000;
+
+async function fetchKj(force = false) {
+    let now = Date.now();
+    if (!force && kjCache && (now - kjCacheTime) < KJ_CACHE_TTL) {
+        return kjCache;
+    }
+    let rows = await fetchJsonl(KJ_FILE);
+    kjCache = rows;
+    kjCacheTime = now;
+    return rows;
+}
 async function fetchRecommend(){ return await fetchJsonl(RECOMMEND_FILE); }
 
 function formatNums(nums){
