@@ -21,7 +21,7 @@ h2{text-align:center;}
 .mq-normal{background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.3);padding:2px 6px;}
 .mq-tm{background:#ff5722;font-weight:bold;transform:scale(1.25);box-shadow:0 0 6px rgba(255,87,34,0.7);margin-left:15px;}
 .rec-row{margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed #eee;}
-.rec-hit{color: #faee13;background:#e91e63;padding:1px 6px;border-radius:4px;font-weight:bold;}
+.rec-hit{color: #f4062a;background: #faee13;padding:1px 6px;border-radius:4px;font-weight:bold;}
 .rec-miss{color:#999;}
 </style>
 </head>
@@ -203,7 +203,7 @@ async function showRecommend(kjList) {
             html += `<span style="color:#999;font-size:12px;">开奖 ${open}（${openZodiac}）</span> `;
             /*html += hitZodiac ? '<span class="rec-hit">✅生肖命中</span>' : '<span class="rec-miss">❌生肖未中</span>';*/
         }else{
-            html += `<span style="color:#999;font-size:12px;">待开奖</span>`;
+            html += `<span style="color:#0d93ea;font-size:12px;">待开奖</span>`;
         }
         html += `<br>🐭 生肖推荐：`;
         html += zList.map(z=>{
