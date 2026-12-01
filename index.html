@@ -1146,7 +1146,7 @@ async function getHotZodiacs(history, count = 4, latestQishu = 0) {
 
     let result = await unifiedSelect(stats, {
         count: count,
-        quotas: { overheat: 0, hot: 0, warm: 3, cold: 1 },
+        quotas: { overheat: 0, hot: 1, warm: 2, cold: 1 },
         scoreFn: zodiacScoreFn,
         shuffle: false,
         displayLevels: { core: 1, supplement: 3 },
