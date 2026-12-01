@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>玩彩小助手</title>
+<style>
+body{font-family:Arial;max-width:650px;margin:auto;padding:15px;background:#f5f6fa;}
+h2{text-align:center;}
+.card{background:#fff;border-radius:12px;padding:12px;margin-top:12px;box-shadow:0 2px 6px rgba(0,0,0,0.1);}
+.tm{border-left:5px solid #e91e63;}
+.btn{display:block;width:100%;padding:14px;margin-top:10px;border:none;border-radius:12px;font-size:16px;color:#fff;}
+.btn-data{background:linear-gradient(45deg,#ff9800,#ffb74d);}
+#toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.8);color:#fff;padding:10px 14px;border-radius:20px;font-size:14px;opacity:0;transition:all 0.3s;z-index:999;max-width:85vw;}
+#toast.show{opacity:1;}
+.marquee{width:100%;overflow:hidden;background:#5db1f3;color:#fff;font-size:12px;padding:6px 0;}
+.marquee-text{display:inline-block;white-space:nowrap;padding-left:100%;animation:scroll 31s linear infinite;}
+@keyframes scroll{0%{transform:translateX(0);}100%{transform:translateX(-100%);}}
+.highlight{color:#ffeb3b;font-weight:bold;}
+.mq-num{display:inline-block;margin:0 2px;padding:2px 6px;border-radius:6px;font-size:16px;color:#fff;}
+.mq-normal{background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.3);padding:2px 6px;}
+.mq-tm{background:#ff5722;font-weight:bold;transform:scale(1.25);box-shadow:0 0 6px rgba(255,87,34,0.7);margin-left:15px;}
+.rec-row{margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed #eee;}
+.rec-hit{color:#fff;background:#e91e63;padding:1px 6px;border-radius:4px;font-weight:bold;}
+.rec-miss{color:#999;}
+</style>
+</head>
+<body>
+<div class="marquee"><div id="marqueeText" class="marquee-text"></div></div>
+<h2>🔥 玩彩小助手</h2>
+
+<button class="btn btn-data" onclick="loadHistory()">📥 获取历史开奖数据</button>
+
+<div style="display:flex;gap:10px;margin-top:10px;">
+    <button class="btn" onclick="window.location.href='filter.html'" style="flex:1;margin-top:0;background:linear-gradient(45deg,#4a148c,#7b1fa2);color:#fff;">🔍 筛选</button>
+    <button class="btn" onclick="window.location.href='liutouzu.html'" style="flex:1;margin-top:0;background:linear-gradient(45deg,#ff6f00,#ffb300);color:#fff;">投注工具</button>
+</div>
+
+<div id="indexOut"></div>
+<div id="tmOut"></div>
+<div id="history"></div>
+<div id="toast"></div>
+
+<script>
+const ZODIAC_MAP = {
+    1:'马',2:'蛇',3:'龙',4:'兔',5:'虎',6:'牛',7:'鼠',8:'猪',9:'狗',10:'鸡',11:'猴',12:'羊',
+    13:'马',14:'蛇',15:'龙',16:'兔',17:'虎',18:'牛',19:'鼠',20:'猪',21:'狗',22:'鸡',23:'猴',24:'羊',
+    25:'马',26:'蛇',27:'龙',28:'兔',29:'虎',30:'牛',31:'鼠',32:'猪',33:'狗',34:'鸡',35:'猴',36:'羊',
+    37:'马',38:'蛇',39:'龙',40:'兔',41:'虎',42:'牛',43:'鼠',44:'猪',45:'狗',46:'鸡',47:'猴',48:'羊',
+    49:'马'
+};
+const BOSE_MAP = {
+    '红波':[1,2,7,8,12,13,18,19,23,24,29,30,34,35,40,45,46],
+    '蓝波':[3,4,9,10,14,15,20,25,26,31,36,37,41,42,47,48],
+    '绿波':[5,6,11,16,17,21,22,27,28,32,33,38,39,43,44,49]
+};
+
+function getZodiac(n){return ZODIAC_MAP[n]||'';}
+function getBoseColor(n){
+    if(BOSE_MAP['红波'].includes(n)) return '#e74c3c';
+    if(BOSE_MAP['蓝波'].includes(n)) return '#0d93ea';
+    if(BOSE_MAP['绿波'].includes(n)) return '#2ecc71';
+    return '#333';
+}
+
+async function fetchJsonl(url){
+    let res = await fetch(url + '?t=' + Date.now());
+    if(!res.ok) return [];
+    let text = await res.text();
+    try {
+        let json = JSON.parse(text);
+        if(Array.isArray(json.data)) return json.data;
+        if(Array.isArray(json)) return json;
+    } catch(e){}
+    let rows = [];
+    text.split(/\r?\n/).forEach(line=>{
+        line = line.trim();
+        if(!line) return;
+        try{ rows.push(JSON.parse(line)); }catch(e){}
+    });
+    return rows;
+}
+
+async function fetchKj(){ return await fetchJsonl('kj.json'); }
+async function fetchRecommend(){ return await fetchJsonl('recommend.json'); }
+
+function showToast(msg){
+    let t = document.getElementById('toast');
+    t.innerText = msg;
+    t.classList.add('show');
+    setTimeout(()=>t.classList.remove('show'), 2000);
+}
+
+function formatNums(nums){
+    return nums.split(',').map((n,idx)=>{
+        let num = parseInt(n);
+        let zodiac = getZodiac(num);
+        let color = getBoseColor(num);
+        let cls = idx === nums.split(',').length - 1 ? 'mq-num mq-tm' : 'mq-num mq-normal';
+        return `<span class="${cls}" style="${color?'background:'+color:''}">${num}(${zodiac})</span>`;
+    }).join('');
+}
+
+function updateMarquee(latest){
+    let el = document.getElementById('marqueeText');
+    let base = '📊 自动同步最新开奖，每日生成一次分析结果';
+    if(!latest){ el.innerHTML = base + '　　' + base; return; }
+    let text = `${base}　　📢 最新开奖：${parseInt(String(latest.qishu).slice(-3),10)}期（${latest.date}）${formatNums(latest.num)}`;
+    el.innerHTML = text + '　　' + text;
+}
+
+async function loadHistory(){
+    let box = document.getElementById('history');
+    box.innerHTML = '⏳ 加载中...';
+    let list = await fetchKj();
+    if(!list.length){ box.innerHTML = '暂无开奖数据'; return; }
+    let html = `<div class="card tm"><b>📊 最近10期开奖数据</b><br>`;
+    list.slice(0,10).forEach(item=>{
+        let nums = String(item.num).split(',').map(Number);
+        let display = nums.map(n=>{
+            let color = getBoseColor(n);
+            return `<span style="color:${color}">${n}(${getZodiac(n)})</span>`;
+        }).join(' ');
+        html += `<b>${parseInt(String(item.qishu).slice(-3),10)}期</b> <span style="white-space:nowrap;">${display}</span><br><br>`;
+    });
+    html += `</div>`;
+    box.innerHTML = html;
+}
+
+async function showRecommend(){
+    let box = document.getElementById('tmOut');
+    box.innerHTML = '⏳ 加载推荐中...';
+
+    let recList = await fetchRecommend();
+    let kjList = await fetchKj();
+
+    let kjMap = {};
+    kjList.forEach(item=>{
+        let nums = String(item.num).split(',').map(Number);
+        let zodiacs = String(item.zodiac || '').split(',');
+        kjMap[item.qishu] = {
+            open: nums[nums.length-1],
+            openZodiac: zodiacs[6] || getZodiac(nums[nums.length-1])
+        };
+    });
+
+    recList = recList.sort((a,b)=>b.expect-a.expect).slice(0,10);
+
+    if(!recList.length){
+        box.innerHTML = '<div class="card tm">暂无推荐</div>';
+        return;
+    }
+
+    let html = `<div class="card tm">📊 推荐与命中（最近10期）<br><br>`;
+    recList.forEach(rec=>{
+        let kj = kjMap[String(rec.expect)] || {};
+        let open = kj.open;
+        let openZodiac = kj.openZodiac;
+        let zList = rec.zodiacNums || [];
+        let hitZodiac = open && zList.some(z=>z.zodiac === openZodiac);
+
+        html += `<div class="rec-row">`;
+        html += `<b>${parseInt(String(rec.expect).slice(-3),10)}期</b> `;
+        if(open){
+            html += `<span style="color:#999;font-size:12px;">开奖 ${open}（${openZodiac}）</span> `;
+            html += hitZodiac ? '<span class="rec-hit">✅生肖命中</span>' : '<span class="rec-miss">❌生肖未中</span>';
+        }else{
+            html += `<span style="color:#999;font-size:12px;">待开奖</span>`;
+        }
+        html += `<br>🐭 生肖推荐：`;
+        html += zList.map(z=>{
+            let hit = openZodiac && z.zodiac === openZodiac;
+            return hit ? `<span class="rec-hit">${z.zodiac}</span>` : z.zodiac;
+        }).join(' ');
+        html += `</div>`;
+    });
+    html += `</div>`;
+    box.innerHTML = html;
+}
+
+async function init(){
+    try{
+        let kj = await fetchKj();
+        if(kj.length) updateMarquee(kj[0]);
+    }catch(e){}
+    await showRecommend();
+}
+init();
+</script>
+</body>
+</html>

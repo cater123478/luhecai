@@ -295,6 +295,30 @@ async function fetchRaw(){
     try {
         let res = await fetch('kj.json?t=' + Date.now());
         if(!res.ok) throw new Error("文件不存在");
+        let text = await res.text();
+
+        try {
+            let json = JSON.parse(text);
+            if (Array.isArray(json.data)) return { data: json.data };
+            if (Array.isArray(json)) return { data: json };
+        } catch(e) {}
+
+        let rows = [];
+        text.split(/\r?\n/).forEach(line => {
+            line = line.trim();
+            if (!line) return;
+            try { rows.push(JSON.parse(line)); } catch(e) {}
+        });
+        return { data: rows };
+    } catch(e) {
+        return { data: [] };
+    }
+}
+
+async function fetchRaw2(){
+    try {
+        let res = await fetch('kj.json?t=' + Date.now());
+        if(!res.ok) throw new Error("文件不存在");
         let json = await res.json();
         return { data: json.data || [] };
     } catch(e) {
