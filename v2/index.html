@@ -153,7 +153,7 @@ async function showRecommend(){
         return;
     }
 
-    let html = `<div class="card tm">📊 推荐与命中（最近10期）<br><br>`;
+    let html = `<div class="card tm">📊 推荐与命中（最近100期）<br><br>`;
     recList.forEach(rec=>{
         let kj = kjMap[String(rec.expect)] || {};
         let open = kj.open;
