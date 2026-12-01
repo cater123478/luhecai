@@ -92,6 +92,7 @@ async function fetchKj(force = false) {
         let c = localStorage.getItem(KEY);
         let t = parseInt(localStorage.getItem(TIME) || '0');
         if (c && Date.now() - t < TTL) {
+            alert('从缓存读取')
             try { return JSON.parse(c); } catch(e) {}
         }
     }
@@ -99,6 +100,7 @@ async function fetchKj(force = false) {
     let rows = await fetchJsonl(KJ_FILE);
     localStorage.setItem(KEY, JSON.stringify(rows));
     localStorage.setItem(TIME, Date.now().toString());
+    alert('从网络读取')
     return rows;
 }
 async function fetchRecommend(){ return await fetchJsonl(RECOMMEND_FILE); }
@@ -217,17 +219,22 @@ async function showRecommend(kjList) {
 }
 
 async function init() {
-    // 先用缓存填滚动条
     try {
         let cached = localStorage.getItem('kjCache');
         if (cached) {
             let rows = JSON.parse(cached);
-            if (rows.length) updateMarquee(rows[0]);
+            if (rows.length) {
+                alert("使用缓存填充滚动条")
+                updateMarquee(rows[0]);
+            }
         }
     } catch(e) {}
 
     let kj = await fetchKj();
-    if (kj.length) updateMarquee(kj[0]);
+    if (kj.length) {
+        alert("使用网络数据填充滚动条")
+        updateMarquee(kj[0]);
+    }
     await showRecommend(kj);
 }
 init();
