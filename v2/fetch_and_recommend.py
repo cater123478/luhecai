@@ -1,12 +1,12 @@
 import json
 import requests
 from datetime import datetime
-
+import os
 LATEST_API = "https://macaumarksix.com/api/macaujc2.com"
 HISTORY_API = "https://history.macaumarksix.com/history/macaujc2/y/{year}"
-
-KJ_FILE = "../kj.json"
-REC_FILE = "../recommend.json"
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KJ_FILE = os.path.join(BASE_DIR, "kj.json")
+REC_FILE = os.path.join(BASE_DIR, "recommend.json")
 
 TRAD_TO_SIMP = {
     "馬": "马", "龍": "龙", "豬": "猪", "雞": "鸡", "牛": "牛", "猴": "猴",
