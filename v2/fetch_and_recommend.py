@@ -361,6 +361,7 @@ def main():
         if not kj:
             print("无开奖数据，退出")
             return
+        kj = sorted(kj, key=lambda x: x["qishu"], reverse=True)[:150]
         save_json(KJ_FILE, kj)
         print(f"kj.json 已更新，共 {len(kj)} 期")
 
