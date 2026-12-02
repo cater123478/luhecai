@@ -23,14 +23,22 @@ h2{text-align:center;margin-bottom:5px;}
 .rec-row{margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed #eee;}
 .rec-hit{color: #f4062a;background: #faee13;padding:1px 6px;border-radius:4px;font-weight:bold;}
 .rec-miss{color:#999;}
-#clocktitle {text-align:center;font-size:14px;color:#0d93ea;font-family:'Consolas', 'Monaco', 'Courier New', monospace;margin-top:0;letter-spacing:0.5px;}
+#clocktitle {text-align: center;font-size: 14px;color: #0d93ea;font-family: 'Consolas','Monaco','Courier New',monospace;margin: 4px 0;letter-spacing: 0.5px;height: 20px;line-height: 20px;overflow: hidden;white-space: nowrap;}
 </style>
 </head>
 <body>
 <div class="marquee"><div id="marqueeText" class="marquee-text"></div></div>
 <h2>🔥 玩彩小助手②</h2>
 <div id="clocktitle"></div>
-
+<script>
+// 卡片渲染完，启动时钟
+const updateClock = () => {
+const el = document.getElementById('clocktitle');
+if (el) el.textContent = new Date().toLocaleString('zh-CN');
+};
+updateClock();
+if (!window.clockTimer) window.clockTimer = setInterval(updateClock, 1000);
+</script>
 <button class="btn btn-data" onclick="loadHistory()">📥 获取历史开奖数据</button>
 
 <div style="display:flex;gap:10px;margin-top:10px;">
@@ -216,14 +224,6 @@ async function showRecommend(kjList) {
     });
     html += `</div>`;
     box.innerHTML = html;
-
-    // 卡片渲染完，启动时钟
-    const updateClock = () => {
-        const el = document.getElementById('clocktitle');
-        if (el) el.textContent = new Date().toLocaleString('zh-CN');
-    };
-    updateClock();
-    if (!window.clockTimer) window.clockTimer = setInterval(updateClock, 1000);
 }
 
 async function init() {

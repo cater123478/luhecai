@@ -101,7 +101,7 @@ h2{text-align:center;margin-bottom:5px;}
   box-shadow:0 0 6px rgba(255,87,34,0.7);
   margin-left: 15px;
 }
-#clocktitle {text-align:center;font-size:14px;color:#0d93ea;font-family:'Consolas', 'Monaco', 'Courier New', monospace;margin-top:0;letter-spacing:0.5px;}
+#clocktitle {text-align: center;font-size: 14px;color: #0d93ea;font-family: 'Consolas','Monaco','Courier New',monospace;margin: 4px 0;letter-spacing: 0.5px;height: 20px;line-height: 20px;overflow: hidden;white-space: nowrap;}
 </style>
 </head>
 
@@ -111,6 +111,15 @@ h2{text-align:center;margin-bottom:5px;}
 </div>
 <h2>🔥 玩彩小助手</h2>
 <div id="clocktitle"></div>
+<script>
+// 卡片渲染完，启动时钟
+const updateClock = () => {
+const el = document.getElementById('clocktitle');
+if (el) el.textContent = new Date().toLocaleString('zh-CN');
+};
+updateClock();
+if (!window.clockTimer) window.clockTimer = setInterval(updateClock, 1000);
+</script>
 <!--<button class="btn btn-rec" onclick="generateBets()">💰 生成投注方案</button>-->
 <button class="btn btn-tm" onclick="showTmHistory()">📊 历史投注结果</button>
 <button class="btn btn-data" onclick="loadHistory()">📥 获取历史开奖数据</button>
@@ -1363,13 +1372,6 @@ async function renderTm(result, currentPeriod, precomputedData=null) {
     ${debugHtml}
     <!--<small style="color:#666;">(🔥必选 ⭐备选 💎观察)</small><br>-->
     </div>`;
-    // 卡片渲染完，启动时钟
-    const updateClock = () => {
-        const el = document.getElementById('clocktitle');
-        if (el) el.textContent = new Date().toLocaleString('zh-CN');
-    };
-    updateClock();
-    if (!window.clockTimer) window.clockTimer = setInterval(updateClock, 1000);
 }
 
 // ★ 手机端/PC端 点击显示号码详情
