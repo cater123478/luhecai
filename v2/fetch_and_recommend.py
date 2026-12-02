@@ -2,6 +2,10 @@ import json
 import requests
 from datetime import datetime
 import os
+from datetime import datetime, timezone, timedelta
+
+def now_beijing():
+    return datetime.now(timezone.utc).astimezone(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
 LATEST_API = "https://macaumarksix.com/api/macaujc2.com"
 HISTORY_API = "https://history.macaumarksix.com/history/macaujc2/y/{year}"
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -383,14 +387,13 @@ def main():
     record = {
         "expect": current_period,
         "zodiacNums": [{"zodiac": z["zodiac"]} for z in hot_zodiacs],
-        "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "date": now_beijing(),
     }
 
     old_rec.insert(0, record)
-    old_rec = old_rec[:30]
+    old_rec = sorted(old_rec, key=lambda x: int(x.get("expect", 0)), reverse=True)
     save_json(REC_FILE, old_rec)
     print(f"已生成 {current_period} 期生肖推荐：{[z['zodiac'] for z in hot_zodiacs]}")
-
 
 if __name__ == "__main__":
     main()
