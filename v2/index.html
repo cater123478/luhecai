@@ -176,6 +176,13 @@ async function loadHistory(){
     box.innerHTML = html;
 }
 
+function normalizeZodiacList(list) {
+    return (list || []).map(z => {
+        if (typeof z === 'object' && z !== null) return z.zodiac || z.name || '';
+        return String(z);
+    }).filter(Boolean);
+}
+
 async function showRecommend(kjList) {
     if (!kjList) kjList = await fetchKj();
     let box = document.getElementById('tmOut');
@@ -204,8 +211,8 @@ async function showRecommend(kjList) {
         let kj = kjMap[String(rec.expect)] || {};
         let open = kj.open;
         let openZodiac = kj.openZodiac;
-        let zList = rec.zodiacNums || [];
-        let hitZodiac = open && zList.some(z=>z.zodiac === openZodiac);
+        let zList = normalizeZodiacList(rec.zodiacNums);
+        let hitZodiac = openZodiac && zList.includes(openZodiac);
 
         html += `<div class="rec-row">`;
         html += `<b>${rec.expect}期</b> `;
@@ -216,9 +223,9 @@ async function showRecommend(kjList) {
             html += `<span style="color:#0d93ea;font-size:12px;">待开奖</span>`;
         }
         html += `<br>🐭 生肖推荐：`;
-        html += zList.map(z=>{
-            let hit = openZodiac && z.zodiac === openZodiac;
-            return hit ? `<span class="rec-hit">${z.zodiac}</span>` : z.zodiac;
+        html += zList.map(z => {
+            let hit = openZodiac && z === openZodiac;
+            return hit ? `<span class="rec-hit">${z}</span>` : z;
         }).join(' ');
         html += `</div>`;
     });

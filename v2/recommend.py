@@ -386,7 +386,7 @@ def main():
 
     record = {
         "expect": current_period,
-        "zodiacNums": [{"zodiac": z["zodiac"]} for z in hot_zodiacs],
+        "zodiacNums": [z["zodiac"] for z in hot_zodiacs],
         "date": now_beijing(),
     }
 
