@@ -24,7 +24,7 @@ jobs:
 
       - run: pip install requests
 
-      - run: python ./v2/fetch_and_recommend.py
+      - run: python ./v2/recommend.py
 
       - run: |
           git config user.name "cater12478"

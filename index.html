@@ -140,12 +140,7 @@ if (!window.clockTimer) window.clockTimer = setInterval(updateClock, 1000);
 <div id="history"></div>
 <div id="toast"></div>
 <script>
-// ★ 云端数据缓存（sessionStorage：刷新保留，关闭标签页清除）
-const CLOUD_CACHE_KEY = 'luhecai_cloud_cache';
-const CLOUD_CACHE_TIME_KEY = 'luhecai_cloud_cache_time';
-const CLOUD_CACHE_TTL = 30000; // 30秒缓存jsonbin推荐结果
 const KJ_CACHE_EXPIRE = 30 * 60 * 1000; // 30分钟缓存开奖记录
-
 // ★ 评分公式权重参数（统一管理，方便调整）
 const SCORE_FREQ_WEIGHT = 5;      // 频次权重
 const SCORE_MISS_WEIGHT = 1.5;    // 遗漏权重
@@ -154,73 +149,6 @@ const NUM_THRESHOLDS = { overheat: 0.08, hot: 0.06, warm: 0.03 };
 const ZODIAC_THRESHOLDS = { overheat: 0.14, hot: 0.10, warm: 0.06 };
 // 统一冷却期机制：距当前分析期 ≤ 2 期的号冷却
 const COOLING_THRESHOLD = 2;
-
-async function getCloudData(forceRefresh = false) {
-    const now = Date.now();
-    
-    // 从 sessionStorage 读取缓存
-    if (!forceRefresh) {
-        try {
-            const cached = sessionStorage.getItem(CLOUD_CACHE_KEY);
-            const cacheTime = parseInt(sessionStorage.getItem(CLOUD_CACHE_TIME_KEY)) || 0;
-            if (cached && (now - cacheTime) < CLOUD_CACHE_TTL) {
-                return { data: JSON.parse(cached), fromCache: true };
-            }
-        } catch(e) {}
-    }
-    
-    if (!CLOUD_API_KEY) return { data: [], fromCache: false };
-    
-    try {
-        const binId = getCloudBinId();
-        if (!binId) return { data: [], fromCache: false };
-        
-        const res = await fetch(`${JSONBIN_API_URL}/b/${binId}/latest`, {
-            headers: { "X-Master-Key": CLOUD_API_KEY }
-        });
-        if (res.ok) {
-            const result = await res.json();
-            const data = Array.isArray(result.record) ? result.record : [];
-            // 存入 sessionStorage
-            try {
-                sessionStorage.setItem(CLOUD_CACHE_KEY, JSON.stringify(data));
-                sessionStorage.setItem(CLOUD_CACHE_TIME_KEY, now.toString());
-            } catch(e) {}
-            return { data, fromCache: false };
-        }
-    } catch(e) {
-        console.log("云端读取失败:", e.message);
-    }
-    return { data: [], fromCache: false };
-}
-
-// ★ 保存到云端（同时更新缓存）
-async function saveCloudData(data) {
-    if (!CLOUD_API_KEY) return false;
-    
-    try {
-        const binId = getCloudBinId();
-        if (!binId) return false;
-        
-        await fetch(`${JSONBIN_API_URL}/b/${binId}`, {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json',
-                "X-Master-Key": CLOUD_API_KEY
-            },
-            body: JSON.stringify(data)
-        });
-        // 更新 sessionStorage 缓存
-        try {
-            sessionStorage.setItem(CLOUD_CACHE_KEY, JSON.stringify(data));
-            sessionStorage.setItem(CLOUD_CACHE_TIME_KEY, Date.now().toString());
-        } catch(e) {}
-        return true;
-    } catch(e) {
-        console.error("云端保存失败:", e);
-        return false;
-    }
-}
 
 function seededRandom(seed) {
     let x = Math.sin(seed) * 10000;
@@ -266,7 +194,6 @@ let fixedData = JSON.parse(localStorage.getItem("fixedData") || "{}");
 let loading = false;
 const kjDataSize = 100;
 const hisKjDataSize = 10;
-const cloudFupanSize = 30;  // 云端保存30期历史投注结果
 const fupanShowSize = 10;  // 显示最近10期历史投注结果
 let currentAnalysis = null;
 
@@ -326,17 +253,6 @@ async function fetchRaw(){
     }
 }
 
-async function fetchRaw2(){
-    try {
-        let res = await fetch('kj.json?t=' + Date.now());
-        if(!res.ok) throw new Error("文件不存在");
-        let json = await res.json();
-        return { data: json.data || [] };
-    } catch(e) {
-        return { data: [] };
-    }
-}
-
 async function fetchData(forceRefresh = false){
     const CACHE_KEY = "cacheHistory";
     const CACHE_TIME_KEY = "cacheHistoryTime";
@@ -358,10 +274,6 @@ async function fetchData(forceRefresh = false){
     // 如果不是强制刷新，且缓存有效，则使用缓存
     if(!forceRefresh && cache.length > 0 && cacheTime && (Date.now() - cacheTime < KJ_CACHE_EXPIRE)){
         return cache;
-    }
-    
-    if (forceRefresh) {
-        // 强制刷新，忽略缓存
     }
 
     try{
@@ -424,72 +336,8 @@ async function showTmAnalysis(forceUpdate=false){
     let latest = raw[0];
     let history = getHistory(raw);
     let currentPeriod = Number(latest.qishu) + 1;
-
-    updateResult(latest);
-
-    // ★ 先从云端查找当前期是否已有推荐（实现多端一致）
-    let cloudRecommendation = null;
-    let cloudError = false;  // ★ 标记云端是否请求失败
-    if (!forceUpdate && CLOUD_API_KEY) {
-        try {
-            let {data: cloudData} = await getCloudData();
-            cloudRecommendation = cloudData.find(r => r.expect === currentPeriod && r.nums && r.nums.length > 0);
-        } catch(e) {
-            console.log("云端查询推荐失败:", e.message);
-            cloudError = true;  // 网络异常
-        }
-    }
-
-    let hot15, zodiacs, isCloud = false;
-    
-    if (cloudRecommendation && !forceUpdate) {
-        // ★ 云端有当前期推荐 → 直接使用（多端一致）
-        isCloud = true;
-        hot15 = cloudRecommendation.nums.map(n => ({
-            num: n.num,
-            level: n.level || 'supplement',
-            score: n.score || 0,
-            category: n.category || '',
-            freq: n.freq || 0,
-            miss: n.miss || 0,
-            consecutiveMiss: n.consecutiveMiss || 0
-        }));
-        zodiacs = (cloudRecommendation.zodiacNums || []).map(z => ({
-            zodiac: z.zodiac,
-            level: z.level || 'supplement',
-            score: z.score || 0,
-            category: z.category || '',
-            freq: z.freq || 0,           // ★ 补充：频率
-            miss: z.miss || 0,           // ★ 补充：遗漏
-            freqRate: z.freqRate || 0,   // ★ 补充：出现率
-            consecutiveMiss: z.consecutiveMiss || 0  // ★ 补充：连续遗漏
-        }));
-        console.log(`✅ 使用云端${currentPeriod}期推荐`);
-    } else if (cloudError && !forceUpdate) {
-        // ★ 云端请求失败 → 显示错误，不回退本地计算（避免结果不一致）
-        box.innerHTML = `<div style="text-align:center; padding:40px 20px;">
-            <div style="font-size:32px; margin-bottom:15px;">⚠️</div>
-            <div style="font-size:16px; color:#e74c3c; font-weight:bold; margin-bottom:10px;">云端连接失败</div>
-            <div style="font-size:13px; color:#666; margin-bottom:15px;">请检查网络后点击刷新</div>
-            <button onclick="location.reload()" style="padding:8px 24px; font-size:14px; cursor:pointer; border:none; border-radius:6px; background:#3498db; color:white;">🔄 刷新页面</button>
-        </div>`;
-        throw new Error("CLOUD_ERROR");  // ← 抛出错误让init()知道失败了
-    } else if (!CLOUD_API_KEY) {
-        // ★ 无API Key → 本地模式（单设备）
-        hot15 = await getHotNumbers(history, 15, Number(latest.qishu));
-        zodiacs = await getHotZodiacs(history, 4, Number(latest.qishu));
-    } else {
-        // ★ 云端无当前期推荐 → 计算并保存（首次/强制刷新）
-        if (CLOUD_API_KEY) {
-            try {
-                await loadFromCloud();
-            } catch(e) {
-                console.log("云端历史同步失败:", e.message);
-            }
-        }
-        hot15 = await getHotNumbers(history, 15, Number(latest.qishu));
-        zodiacs = await getHotZodiacs(history, 4, Number(latest.qishu));
-    }
+    let hot15 = await getHotNumbers(history, 15, Number(latest.qishu));
+    let zodiacs = await getHotZodiacs(history, 4, Number(latest.qishu));
 
     currentAnalysis = {
         nums: hot15,
@@ -500,159 +348,19 @@ async function showTmAnalysis(forceUpdate=false){
         weights: {}
     };
 
-    // ⭐ 统一保存到两个存储（保持同步）+ 云端同步
-    await saveHot15History(hot15, latest, history, zodiacs);  // ★ 传入生肖
-    
+    saveLocalRecommend({
+        expect: currentPeriod,
+        nums: hot15.map(n => n.num || n),
+        zodiacNums: zodiacs.map(z => z.zodiac || z),
+        date: new Date().toLocaleString('zh-CN')
+    });
+
     // ⭐ 直接传给renderTm，不再让它重新计算
-    await renderTm(currentAnalysis, currentPeriod, {nums: hot15, zodiacNums: zodiacs, isCloud: isCloud});
+    await renderTm(currentAnalysis, currentPeriod, {nums: hot15, zodiacNums: zodiacs});
 
     if(forceUpdate){
         showToast("♻️ 已手动刷新分析结果");
     }
-}
-
-async function saveHot15History(hot15, latest, history, zodiacs=null) {
-    // ★ 纯云端模式：只保存到云端，不存本地（避免缓存导致多端不一致）
-    let expect = Number(latest.qishu) + 1;
-
-    // ★ 精简保存：保留必要字段 + 统计字段（用于详情显示）
-    let pureNums = hot15.map(item => ({
-        num: item.num || item,
-        level: item.level || 'supplement',
-        score: Math.round((item.score || 0) * 100) / 100,
-        category: item.category || '',
-        freq: item.freq || 0,
-        miss: item.miss || 0,
-        consecutiveMiss: item.consecutiveMiss || 0
-    }));
-
-    // ★ 如果没传入zodiacs，则计算（兼容旧调用）
-    if (!zodiacs) {
-        zodiacs = await getHotZodiacs(history);
-    }
-    let pureZodiacs = zodiacs.map(item => ({
-        zodiac: item.zodiac,
-        level: item.level || 'supplement',
-        score: Math.round((item.score || 0) * 100) / 100,
-        category: item.category || '',
-        freq: item.freq || 0,
-        freqRate: item.freqRate || 0,
-        miss: item.miss || 0,
-        consecutiveMiss: item.consecutiveMiss || 0
-    }));
-
-    // 获取当前最新数据期号（用于数据驱动缓存）
-    let basedOnPeriod = 0;
-    try {
-        let rawHistory = JSON.parse(localStorage.getItem("cacheHistory") || "[]");
-        if (rawHistory && rawHistory.length > 0) {
-            basedOnPeriod = Math.max(...rawHistory.map(item => {
-                let period = item.qishu || item.expect || item.period || 0;
-                return parseInt(period) || 0;
-            }));
-        }
-    } catch (e) {}
-
-    // 实时时间
-    let now = new Date();
-    let localDate = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
-    
-    let newRecord = {
-        expect: expect,
-        nums: pureNums,
-        zodiacNums: pureZodiacs,
-        open: null,
-        hit: false,
-        date: localDate,
-        basedOnPeriod: basedOnPeriod
-    };
-    
-    // ★ 只同步到云端（不存本地！）
-    if (CLOUD_API_KEY) {
-        try {
-            const binId = getCloudBinId();
-            if (binId) {
-                // 先拉取云端现有数据，合并后上传（防止覆盖已有数据）
-                let {data: existingData} = await getCloudData();
-                
-                // 查找是否已存在当前期记录
-                let existIndex = existingData.findIndex(r => r.expect === expect);
-                if (existIndex !== -1) {
-                    // 已存在 → 保留开奖结果，更新推荐
-                    newRecord.open = existingData[existIndex].open;
-                    newRecord.hit = existingData[existIndex].hit;
-                    newRecord.hitNums = existingData[existIndex].hitNums;
-                    newRecord.hitTop = existingData[existIndex].hitTop;
-                    newRecord.hitZodiac = existingData[existIndex].hitZodiac;
-                    existingData[existIndex] = newRecord;
-                } else {
-                    // 不存在 → 插入到开头
-                    existingData.unshift(newRecord);
-                }
-                
-                // 只保留最近30期
-                existingData = existingData.slice(0, cloudFupanSize);
-                
-                // 上传到云端（使用统一的saveCloudData）
-                await saveCloudData(existingData);
-                console.log(`✅ ${expect}期推荐已保存到云端`);
-            }
-        } catch(e) {
-            console.error("云端保存失败:", e);
-        }
-    }
-}
-
-// ★ 纯云端模式：更新开奖结果（只操作云端，不存本地）
-async function updateResult(latest){
-    // ★ 先从云端读取历史记录
-    let {data: list} = await getCloudData();
-
-    let qishu = Number(latest.qishu);
-
-    // 解析特码（兼容多种格式）
-    let nums;
-    if (Array.isArray(latest.num)) {
-        nums = latest.num;
-    } else if (typeof latest.num === 'string') {
-        nums = latest.num.replace(/\+/g, '').split(',').map(n => parseInt(n.trim()));
-    }
-    let openNum = nums ? nums[nums.length - 1] : null;
-
-    let found = false;
-    list.forEach(item => {
-        if(Number(item.expect) === qishu){
-            found = true
-            if(item.open === null){
-                item.open = openNum;
-                item.hitNums = item.nums ? item.nums.map(n => String(n)).includes(String(openNum)) : false;
-                item.hitTop  = item.top ? item.top.map(n => String(n)).includes(String(openNum)) : false;
-                item.hit = item.hitTop;
-                // ⭐ 生肖命中
-                // item.hitZodiac = item.zodiacNums ? item.zodiacNums.includes(getZodiac(openNum)) : false;
-                item.hitZodiac = item.zodiacNums ? item.zodiacNums.some(z => (z.zodiac || z) === getZodiac(openNum)) : false;
-            }
-        }
-    });
-    if(!found){
-        list.unshift({
-            expect: qishu,
-            date: latest.date,
-            nums: [],
-            zodiacNums: [],
-            top: [],
-            kill: [],
-            open: openNum,
-            hit: false,
-            hitNums: false,
-            hitTop: false,
-            hitZodiac: false
-        });
-    }
-    list.sort((a,b)=>b.expect - a.expect);
-
-    // ★ 纯云端模式：直接保存到云端（使用统一的saveCloudData）
-    await saveCloudData(list);
 }
 
 // ===== 统一推荐引擎（号码+生肖共用） =====
@@ -851,18 +559,6 @@ async function unifiedSelect(statsData, config = {}, rotateFactor = 0) {
     
     // ★★★ 统一冷却期机制：刚开过1-2期的号（miss ≤ 2）统一标记
     let coolingIds = new Set(statsData.filter(item => (item.periodsSinceLast + 1) <= COOLING_THRESHOLD).map(item => item.id));
-    // ★ 数据驱动轮换因子：基于数据版本号，不是日期！
-    // 只有开奖后数据更新了，rotateFactor 才会变 → 推荐才会变
-    // let dataVersionPeriod = 0;
-    // try {
-    //     let rawHistory = JSON.parse(localStorage.getItem("cacheHistory") || "[]");
-    //     if (rawHistory && rawHistory.length > 0) {
-    //         dataVersionPeriod = Math.max(...rawHistory.map(item => {
-    //             return parseInt(item.qishu || item.expect || item.period || 0) || 0;
-    //         }));
-    //     }
-    // } catch (e) {}
-    // let rotateFactor = dataVersionPeriod > 0 ? dataVersionPeriod : new Date().getDate();
       if (!rotateFactor) rotateFactor = new Date().getDate();
 
     // ★ 辅助函数：统一选择逻辑（科学评分 + 冷却期 + 扩大候选池轮换）
@@ -1167,117 +863,25 @@ async function getHotZodiacs(history, count = 4, latestQishu = 0) {
     return result;
 }
 
-// ★ 纯云端模式：渲染推荐结果（从云端读取历史记录）
-async function renderTm(result, currentPeriod, precomputedData=null) {
-    // ★ 记录当前显示的期号（用于云端加载后重新渲染）
+// ★ 渲染推荐结果（从云端读取历史记录）
+async function renderTm(result, currentPeriod, precomputedData = null) {
     window.currentDisplayPeriod = currentPeriod;
-
-    // ★ 获取最新开奖期号，用于判断是否为历史期
-    let latestQishu = 0;
-    try {
-        let raw = JSON.parse(localStorage.getItem("cacheHistory") || "[]");
-        if (raw && raw.length > 0) {
-            latestQishu = Number(raw[0].qishu) || 0;
-        }
-    } catch (e) {}
-
-    // ★ 核心判断：只有明确知道是当前期才计算！
-    // 保守策略：默认当历史期处理，避免误判导致覆盖云端数据
-    let hasCacheData = (latestQishu > 0);
-    let isCurrentPeriod = hasCacheData && (currentPeriod > latestQishu);
-
-    // ★ 纯云端模式：使用统一的云端读取（带内存缓存）
-    let {data: tmHistory} = await getCloudData();
-    // }
-    let historyRecord = tmHistory.find(item => item.expect === currentPeriod);
 
     let nums, zodiacResult;
 
-    // ★ 新增：检查是否已有保存的推荐（即使开奖了也不重算）
-    let hasSavedRecommendation = historyRecord && historyRecord.nums && historyRecord.nums.length > 0;
-
-    if (!isCurrentPeriod || hasSavedRecommendation) {
-        // ★ 情况1：历史期（已开奖）
-        // ★ 情况2：当前期但有保存的推荐（防止开奖后重算覆盖）
-        // → 只读取保存的数据，绝不重新计算！
-        if (hasSavedRecommendation) {
-            nums = historyRecord.nums;
-            zodiacResult = historyRecord.zodiacNums || [];
-            
-            // ★ 补全缺失的统计字段（兼容旧格式云端数据）
-            // 检测条件：freq/miss 为 undefined、null 或 0 都需要补全
-            let needStatsFix = nums.some(n => !n.freq || !n.miss || n.consecutiveMiss === undefined);
-            if (needStatsFix) {
-                try {
-                    let history = [];
-                    let raw = JSON.parse(localStorage.getItem("cacheHistory") || "[]");
-                    history = getHistory(raw);
-                    // 计算号码统计
-                    const ALL_NUMS = Array.from({ length: 49 }, (_, i) => i + 1);
-                    let numStats = calculateStats(history, (p) => p[6], ALL_NUMS, raw);
-                    nums = nums.map(item => {
-                        let stat = numStats.find(s => s.id === (item.num || item));
-                        return stat ? { ...item, freq: stat.freq, miss: stat.miss, consecutiveMiss: stat.consecutiveMiss } : item;
-                    });
-                    // 计算生肖统计
-                    const ALL_ZODIACS = ['马', '蛇', '龙', '兔', '虎', '牛', '鼠', '猪', '狗', '鸡', '猴', '羊'];
-                    let zodStats = calculateStats(history, (p) => getZodiac(p[6]), ALL_ZODIACS, raw);
-                    zodiacResult = zodiacResult.map(item => {
-                        let stat = zodStats.find(s => s.id === item.zodiac);
-                        return stat ? { ...item, freq: stat.freq, freqRate: stat.freqRate, miss: stat.miss, consecutiveMiss: stat.consecutiveMiss } : item;
-                    });
-                } catch(e) {
-                    console.log("补全统计字段失败:", e.message);
-                }
-            }
-        } else {
-            // 无保存数据：显示空，不计算不保存
-            nums = [];
-            zodiacResult = [];
-        }
+    if (precomputedData && precomputedData.nums && precomputedData.nums.length > 0) {
+        nums = precomputedData.nums;
+        zodiacResult = precomputedData.zodiacNums || [];
     } else {
-        // ★ 确认是当前期（未开奖）：优先使用预计算数据
-        if (precomputedData && precomputedData.nums && precomputedData.nums.length > 0) {
-            // ★ 使用showTmAnalysis传入的预计算数据（保证显示和保存一致）✅
-            nums = precomputedData.nums;
-            zodiacResult = precomputedData.zodiacNums || [];
-        } else if (historyRecord && historyRecord.nums && historyRecord.nums.length > 0) {
-            // 有缓存 → 检查数据版本是否变化
-            let currentDataPeriod = 0;
-            try {
-                let rawHistory = JSON.parse(localStorage.getItem("cacheHistory") || "[]");
-                if (rawHistory && rawHistory.length > 0) {
-                    currentDataPeriod = Math.max(...rawHistory.map(item => {
-                        let period = item.qishu || item.expect || item.period || 0;
-                        return parseInt(period) || 0;
-                    }));
-                }
-            } catch (e) {}
-
-            let cacheBasedOnPeriod = historyRecord?.basedOnPeriod || 0;
-
-            if (cacheBasedOnPeriod === currentDataPeriod && currentDataPeriod > 0) {
-                // ✅ 数据没变 → 用缓存（稳定不变）
-                nums = historyRecord.nums;
-                zodiacResult = historyRecord.zodiacNums || [];
-            } else {
-                // ❌ 数据更新了 → 重算
-                let history = [];
-                try {
-                    let raw = JSON.parse(localStorage.getItem("cacheHistory") || "[]");
-                    history = getHistory(raw);
-                } catch (e) {}
-
-                nums = await getHotNumbers(history);
-                zodiacResult = await getHotZodiacs(history);
-            }
-        }
+        let raw = JSON.parse(localStorage.getItem("cacheHistory") || "[]");
+        let history = getHistory(raw);
+        nums = await getHotNumbers(history);
+        zodiacResult = await getHotZodiacs(history);
     }
-    // ★ 注意：保存逻辑已移到 showTmAnalysis() 中统一处理，renderTm 只负责显示，不再保存（避免二次覆盖导致数据丢失）
+
     let debugMode = new URLSearchParams(location.search).get('debug') === '1';
-    // ★ 分层格式化号码显示（方案B：组首标图标）
-    let shownLevels = new Set();  // 记录已显示图标的层级
-    let numsHtml = nums.map((item, index) => {
+    let shownLevels = new Set();
+    let numsHtml = nums.map((item) => {
         let num = item.num || item;
         let level = item.level || 'normal';
         let score = item.score ?? '?';
@@ -1296,24 +900,22 @@ async function renderTm(result, currentPeriod, precomputedData=null) {
         let freq = item.freq ?? 0;
         let miss = item.miss ?? 0;
         let consec = item.consecutiveMiss ?? 0;
-        // ★ debug 模式：号码下方显示生肖
         if (debugMode) {
-          return `<span style="display:inline-block;width:40px;text-align:center;vertical-align:top;margin-bottom:6px;cursor:pointer;" onclick="showNumDetail(this, '${num}', '${zodiac}', ${freq}, ${miss}, ${consec}, ${score})" title="${title}">
-            <span style="display:block;font-size:13px;line-height:1.2;">${prefix}${num}</span>
-            <span style="display:block;font-size:10px;color:#999;line-height:1.2;">${prefix ? '<span style="visibility:hidden;">🔥</span>' : ''}${zodiac}</span>
-        </span>`;
+            return `<span style="display:inline-block;width:40px;text-align:center;vertical-align:top;margin-bottom:6px;cursor:pointer;" onclick="showNumDetail(this, '${num}', '${zodiac}', ${freq}, ${miss}, ${consec}, ${score})" title="${title}">
+                <span style="display:block;font-size:13px;line-height:1.2;">${prefix}${num}</span>
+                <span style="display:block;font-size:10px;color:#999;line-height:1.2;">${zodiac}</span>
+            </span>`;
         }
         return `<span style="cursor:pointer" onclick="showNumDetail(this, '${num}', '${zodiac}', ${freq}, ${miss}, ${consec}, ${score})" title="${title}">${prefix}${num}</span>`;
     }).join(' ');
-    
-    // ★ 分层格式化生肖显示（方案B：组首标图标）
+
     let shownZodiacLevels = new Set();
-    let zodiacHtml = zodiacResult.map((item, index) => {
+    let zodiacHtml = zodiacResult.map((item) => {
         let zodiac = item.zodiac;
         let level = item.level || 'normal';
         let score = item.score ?? '?';
         let category = item.category || '';
-        
+
         let prefix = '';
         if (!shownZodiacLevels.has(level)) {
             if (level === 'core') prefix = '🔥';
@@ -1321,7 +923,7 @@ async function renderTm(result, currentPeriod, precomputedData=null) {
             else if (level === 'cold') prefix = '💎';
             shownZodiacLevels.add(level);
         }
-        
+
         let title = `生肖${zodiac}: ${category} | 评分${typeof score === 'number' ? score.toFixed(1) : score}`;
         let zFreq = item.freq ?? 0;
         let zFreqRate = item.freqRate ?? 0;
@@ -1329,48 +931,11 @@ async function renderTm(result, currentPeriod, precomputedData=null) {
         return `<span style="cursor:pointer" onclick="showZodiacDetail(this, '${zodiac}', ${zFreq}, ${zFreqRate}, ${zMiss}, ${score})" title="${title}">${prefix}${zodiac}</span>`;
     }).join(' ');
 
-    let debugHtml = '';
-    if (debugMode) {
-        let dn = window.debugNumResults || {};
-        let dz = window.debugZodiacResults || {};
-        let dnp = window.debugNumPool || {};
-        let dzp = window.debugZodiacPool || {};
-
-        // 格式化：选中为空但候选有值 → "无 (可能转走)"
-        let fmt = (picked, pool) => {
-            let p = (picked || []).join(', ');
-            if (p) return p;
-            if ((pool || []).length > 0) return '无 (可能转走)';
-            return '无';
-        };
-
-        debugHtml = `
-        <br><small style="color:#999;font-size:11px;line-height:1.8;">
-        号码阈值：${JSON.stringify(NUM_THRESHOLDS)}<br>
-        生肖阈值：${JSON.stringify(ZODIAC_THRESHOLDS)}<br>
-        🔧 <b>号码</b> hot 候选: ${(dnp.hot || []).join(', ') || '无'}<br>
-        🔧 <b>号码</b> hot 选中: ${fmt(dn.hot, dnp.hot)}<br>
-        🔧 <b>号码</b> warm 候选: ${(dnp.warm || []).join(', ') || '无'}<br>
-        🔧 <b>号码</b> warm 选中: ${fmt(dn.warm, dnp.warm)}<br>
-        🔧 <b>号码</b> cold 候选: ${(dnp.cold || []).join(', ') || '无'}<br>
-        🔧 <b>号码</b> cold 选中: ${fmt(dn.cold, dnp.cold)}<br>
-        🔧 <b>生肖</b> hot 候选: ${(dzp.hot || []).join(', ') || '无'}<br>
-        🔧 <b>生肖</b> hot 选中: ${fmt(dz.hot, dzp.hot)}<br>
-        🔧 <b>生肖</b> warm 候选: ${(dzp.warm || []).join(', ') || '无'}<br>
-        🔧 <b>生肖</b> warm 选中: ${fmt(dz.warm, dzp.warm)}<br>
-        🔧 <b>生肖</b> cold 候选: ${(dzp.cold || []).join(', ') || '无'}<br>
-        🔧 <b>生肖</b> cold 选中: ${fmt(dz.cold, dzp.cold)}
-        </small>`;
-    }
-    
     document.getElementById("tmOut").innerHTML = `
     <div class="card tm">
     🔥 当前${currentPeriod}期分析<br><br>
-    🎯 号码推荐：<span style="word-break:break-all;">${numsHtml}</span><br>
-    <!--<small style="color:#666;">(🔥核心5个 ⭐补充5个 💎观察5个)</small><br>--><br>
+    🎯 号码推荐：<span style="word-break:break-all;">${numsHtml}</span><br><br>
     🐭 生肖推荐：<span style="word-break:break-all;">${zodiacHtml}</span><br>
-    ${debugHtml}
-    <!--<small style="color:#666;">(🔥必选 ⭐备选 💎观察)</small><br>-->
     </div>`;
 }
 
@@ -1436,53 +1001,6 @@ function showZodiacDetail(el, zodiac, freq, freqRate, miss, score) {
     }, 100);
 }
 
-async function generateBets(){
-    if(!currentAnalysis){
-        await showTmAnalysis(false);
-    }
-    if(!currentAnalysis){
-        document.getElementById("betOut").innerHTML = `<div class="card tm">⚠️ 请先刷新特码分析</div>`;
-        return;
-    }
-
-    // ⭐ 直接用热号15码生成投注方案（提取纯号码 + 保留层级）
-    let hot15 = currentAnalysis.nums || [];
-    if (hot15.length === 0) {
-        document.getElementById("betOut").innerHTML = `<div class="card tm">⚠️ 暂无推荐号码</div>`;
-        return;
-    }
-    
-    // ★ 按层级分组
-    let levelGroups = { core: [], supplement: [], cold: [] };
-    let levelLabels = { core: '🔥 核心', supplement: '⭐ 补充', cold: '💎 观察' };
-    
-    hot15.forEach(item => {
-        let num = item.num || item;
-        let level = item.level || 'normal';
-        if (levelGroups[level]) {
-            levelGroups[level].push(num);
-        } else {
-            levelGroups['supplement'].push(num);  // 兼容旧格式
-        }
-    });
-
-    let html = `<div class="card tm">💰 投注方案（${hot15.length}码）<br><br>`;
-
-    // ★ 按层级显示
-    for (let [level, nums] of Object.entries(levelGroups)) {
-        if (nums.length > 0) {
-            html += `${levelLabels[level]}：${nums.join(", ")}<br>`;
-        }
-    }
-
-    // 也可以显示全部号码
-    let allNums = hot15.map(item => item.num || item);
-    html += `<br>📊 全部号码：${allNums.join(", ")}<br>`;
-    html += `</div>`;
-
-    document.getElementById("betOut").innerHTML = html;
-}
-
 // ===== 开奖 =====
 async function loadHistory(){
     if(loading) return;
@@ -1515,225 +1033,119 @@ async function loadHistory(){
     loading = false;
 }
 
-async function showTmHistory(){
-    // ★ 纯云端模式：使用统一的云端读取（带内存缓存）
-    let {data: list} = await getCloudData();
-    
-    // 获取当前最新开奖期号，只显示历史期次（已开奖的）
-    let latestQishu = 0;
+function loadLocalRecommend() {
     try {
-        const data = await fetchData();
-        if (data && data.length > 0) {
-            latestQishu = parseInt(data[0].qishu) || 0;
-        }
-    } catch(e) {}
-    
-    // 过滤：只显示已开奖的历史记录（expect <= 最新开奖期号） // 显示最近10期历史投注结果
-    list = list.filter(i => i.expect && i.expect <= latestQishu).slice(0,fupanShowSize);
-    
-    if(!list.length){
-        document.getElementById("tmHistory").innerHTML = "暂无历史投注数据";
+        return JSON.parse(localStorage.getItem('localRecommend') || '[]');
+    } catch(e) {
+        return [];
+    }
+}
+
+function saveLocalRecommend(record) {
+    let list = loadLocalRecommend();
+    let idx = list.findIndex(r => String(r.expect) === String(record.expect));
+    if (idx !== -1) list[idx] = record;
+    else list.unshift(record);
+    list = list.sort((a, b) => parseInt(b.expect, 10) - parseInt(a.expect, 10)).slice(0, 30);
+    localStorage.setItem('localRecommend', JSON.stringify(list));
+}
+
+function normalizeZodiacList(list) {
+    return (list || []).map(z => {
+        if (typeof z === 'object' && z !== null) return z.zodiac || z.name || '';
+        return String(z);
+    }).filter(Boolean);
+}
+
+function normalizeNumList(list) {
+    return (list || []).map(n => {
+        if (typeof n === 'object' && n !== null) return Number(n.num || n);
+        return Number(n);
+    }).filter(n => !isNaN(n));
+}
+
+async function showTmHistory(){
+    let box = document.getElementById('tmHistory');
+    box.innerHTML = '⏳ 加载历史推荐...';
+
+    // 2. 读 localStorage
+    let localList = loadLocalRecommend();
+
+    // 3. 合并：同一期以本地为准（本地是 JS 算的）
+    let map = {};
+    localList.forEach(r => {
+        if (r && r.expect) map[String(r.expect)] = r;
+    });
+
+    let recList = Object.values(map)
+        .sort((a, b) => parseInt(b.expect, 10) - parseInt(a.expect, 10));
+
+    if (!recList.length) {
+        box.innerHTML = '暂无历史投注数据';
         return;
     }
 
-    let box = document.getElementById("tmHistory");
-    
-    // ★ 自动修复历史数据格式（字符串→对象）
-    let needSave = false;
-    list.forEach(i => {
-        // 修复 numsWithLevel - 尝试各种可能的错误格式
-        if (i.numsWithLevel) {
-            // 情况1: 整个数组被序列化成字符串
-            if (typeof i.numsWithLevel === 'string') {
-                try { 
-                    i.numsWithLevel = JSON.parse(i.numsWithLevel); 
-                    needSave = true; 
-                } catch(e) {}
-            }
-            // 情况2: 数组中每个元素是字符串格式的对象
-            if (Array.isArray(i.numsWithLevel) && i.numsWithLevel.length > 0) {
-                let first = i.numsWithLevel[0];
-                if (typeof first === 'string') {
-                    i.numsWithLevel = i.numsWithLevel.map(item => {
-                        try { return JSON.parse(item); } catch(e) { return item; }
-                    });
-                    needSave = true;
-                }
-            }
-        }
-        // 修复 zodiacsWithLevel - 同样处理
-        if (i.zodiacsWithLevel) {
-            if (typeof i.zodiacsWithLevel === 'string') {
-                try { 
-                    i.zodiacsWithLevel = JSON.parse(i.zodiacsWithLevel); 
-                    needSave = true; 
-                } catch(e) {}
-            }
-            if (Array.isArray(i.zodiacsWithLevel) && i.zodiacsWithLevel.length > 0) {
-                let first = i.zodiacsWithLevel[0];
-                if (typeof first === 'string') {
-                    i.zodiacsWithLevel = i.zodiacsWithLevel.map(item => {
-                        try { return JSON.parse(item); } catch(e) { return item; }
-                    });
-                    needSave = true;
-                }
-            }
-        }
-    });
-    // 如果有修复，重新保存
-    if (needSave) {
-        localStorage.setItem("hot15History", JSON.stringify(list));
-        console.log("✅ 已自动修复历史数据格式");
-    }
+    // 4. 读 kj.json 补开奖
+    let kjList = [];
+    try {
+        let res = await fetch('kj.json?t=' + Date.now());
+        let text = await res.text();
+        try {
+            let json = JSON.parse(text);
+            if (Array.isArray(json.data)) kjList = json.data;
+            else if (Array.isArray(json)) kjList = json;
+        } catch(e) {}
+    } catch(e) {}
 
-    // 静默补全缺失的开奖结果（不刷新页面，避免闪烁）
-    await silentUpdateMissingResults(list);
-    let html = `<div class="card tm">📊 历史投注结果 ${list.length}期<br>`;
-    list.forEach(i=>{
-      html += `<div style="margin-bottom:10px;">${parseInt(String(i.expect).slice(-3), 10)}期`;
-      
-      // 如果open为null，显示待更新提示
-      if (i.open === null || i.open === undefined) {
-          html += ` <span style="color:#999;font-size:11px;">（⏳ 开奖结果待更新）</span>`;
-      } else {
-          // let openZodiac = getZodiac(i.open);
-          // html += ` <span style="color:#999;font-size:11px;">开奖：${i.open}（${openZodiac}）</span>`;
-          let openZodiac = getZodiac(i.open);
-          let openColor = getBoseColor(i.open);
-          html += ` <span style="color:#999;font-size:11px;">开奖：<b style="color:${openColor || '#999'};">${i.open}</b>（${openZodiac}）</span>`;
-      }
-      html += `<br>`;
-      
-      if (i.top && i.top.length > 0) {
-          html += `📝 Top${i.top.length}：<span style="word-break:break-all;">${[...i.top].sort((a,b)=>a-b).join(",")}</span><br>`;
-      }
-      
-      // ★ 号码推荐：支持分层显示（兼容新旧格式）
-      let numsData = i.nums || [];
-      // ★ 兼容旧格式：如果是纯数字数组，转为对象
-      if (numsData.length > 0 && typeof numsData[0] !== 'object') {
-          numsData = numsData.map(n => ({num: n, level: 'normal', score: 0}));
-      }
-      let numsHtml = numsData.map(item => {
-          // ★ 提取num：处理各种嵌套格式
-          let num = item.num;
-          
-          // 如果num是对象（双重嵌套），从中提取真正值
-          while (typeof num === 'object' && num !== null) {
-              num = num.num || num.number || num.n || num.value || num.zodiac || num.name;
-          }
-          if (num === undefined || num === null) num = '?';
-          
-          let isHit = Number(num) === i.open;
-          /*return isHit ? `<b style="color:#ff5722;background:#fff3e0;padding:1px 4px;border-radius:3px;">${num}</b>` : num;*/
-          if (isHit) {
-              let color = getBoseColor(Number(num));
-              return `<b style="color:${color || '#ff5722'};background:#fff3e0;padding:1px 4px;border-radius:3px;">${num}</b>`;
-          }
-          return num;
-      }).join(', ');
-      html += `🎯 号码推荐：${numsHtml}<br>`;
-      
-      // ★ 生肖推荐：支持分层显示（兼容新旧格式）
-      let openZodiac = getZodiac(i.open);
-      let zodiacData = i.zodiacNums || [];
-      // ★ 兼容旧格式：如果是纯字符串数组，转为对象
-      if (zodiacData.length > 0 && typeof zodiacData[0] !== 'object') {
-          zodiacData = zodiacData.map(z => ({zodiac: z, level: 'normal', score: 0}));
-      }
-      let zodiacHtml = zodiacData.map(item => {
-          // ★ 提取zodiac：处理各种嵌套格式
-          let z = item.zodiac || item.name;
-          
-          // 如果z是对象（双重嵌套），从中提取真正值
-          while (typeof z === 'object' && z !== null) {
-              z = z.zodiac || z.name || z.num || z.number;
-          }
-          if (z === undefined || z === null) z = '?';
-          
-          let isHit = z === openZodiac;
-          return isHit ? `<b style="color:#ff5722;background:#fff3e0;padding:1px 4px;border-radius:3px;">${z}</b>` : z;
-      }).join(' ') || '';
-      html += `🐭 生肖推荐：${zodiacHtml}<br>`;
-      if (i.nums.length === 0) {
-          html += "⚠️ 无预测";
-      } else if (i.open === null || i.open === undefined) {
-          // 未开奖的显示提示
-          html += `📌 推荐已生成，等待开奖结果`;
-      } else {
-          // ★ 实时计算命中（兼容数字/字符串/对象类型）
-          let checkHit = (arr, target) => {
-              if (!arr || !target) return false;
-              let targetStr = String(target).trim();
-              return arr.some(item => {
-                  // 兼容对象格式 {num: 16, ...} 或纯数字 16
-                  let itemVal = (item && typeof item === 'object') ? (item.num || item.zodiac || item) : item;
-                  return String(itemVal).trim() === targetStr;
-              });
-          };
-          html += checkHit(i.nums, i.open) ? "✅号码命中" : "❌号码未中";
-          html += "　｜　";
-          let openZodiac = getZodiac(i.open);
-          html += checkHit(i.zodiacNums, openZodiac) ? "✅生肖命中" : "❌生肖未中";
-      }
-      html += `</div><hr>`;
+    let kjMap = {};
+    kjList.forEach(item => {
+        let nums = String(item.num).split(',').map(Number);
+        let zodiacs = String(item.zodiac || '').split(',');
+        kjMap[item.qishu] = {
+            open: nums[nums.length - 1],
+            openZodiac: zodiacs[6] || getZodiac(nums[nums.length - 1])
+        };
     });
 
+    // 5. 去掉当前期，取最近 10 期
+    let currentExpect = recList.length ? parseInt(String(recList[0].expect).trim(), 10) : 0;
+    recList = recList
+        .filter(r => {
+            let e = parseInt(String(r.expect || '').trim(), 10);
+            return !isNaN(e) && e !== currentExpect;
+        })
+        .slice(0, fupanShowSize);
+
+    // 6. 渲染（沿用 normalizeZodiacList / normalizeNumList）
+    let html = `<div class="card tm">📊 历史投注结果 ${recList.length}期<br>`;
+    recList.forEach(rec => {
+        let kj = kjMap[String(rec.expect)] || {};
+        let open = kj.open;
+        let openZodiac = kj.openZodiac;
+        let zList = normalizeZodiacList(rec.zodiacNums);
+        let nList = normalizeNumList(rec.nums);
+
+        html += `<div style="margin-bottom:10px;">${parseInt(String(rec.expect).slice(-3), 10)}期`;
+        if (open) {
+            html += ` <span style="color:#999;font-size:11px;">开奖：${open}（${openZodiac}）</span>`;
+        } else {
+            html += ` <span style="color:#999;font-size:11px;">（⏳ 开奖结果待更新）</span>`;
+        }
+
+        html += `<br>🎯 号码推荐：` + (nList.length ? nList.map(n => {
+            let h = open && Number(n) === Number(open);
+            return h ? `<b style="color:#f4062a;background:#faee13;padding:1px 6px;border-radius:4px;">${n}</b>` : n;
+        }).join(' ') : `<span style="color:#999;">暂无记录</span>`);
+
+        html += `<br>🐭 生肖推荐：` + (zList.length ? zList.map(z => {
+            let h = openZodiac && z === openZodiac;
+            return h ? `<b style="color:#f4062a;background:#faee13;padding:1px 6px;border-radius:4px;">${z}</b>` : z;
+        }).join(' ') : `<span style="color:#999;">暂无记录</span>`);
+
+        html += `</div><hr>`;
+    });
     html += `</div>`;
     box.innerHTML = html;
-}
-
-// 静默补全缺失的开奖结果（不触发界面刷新）- 纯云端模式
-async function silentUpdateMissingResults(list) {
-    const needUpdate = list.filter(i => (i.open === null || i.open === undefined) && i.expect);
-    if (needUpdate.length === 0) return;
-
-    try {
-        const data = await fetchData(true);
-        let updated = false;
-        
-        for (let item of needUpdate) {
-            const found = data.find(d => d.qishu == item.expect);
-            if (found && found.num) {
-                // 解析num字段（兼容多种格式）
-                let nums;
-                if (Array.isArray(found.num)) {
-                    nums = found.num;
-                } else if (typeof found.num === 'string') {
-                    // 处理字符串格式，可能包含 "+" 号
-                    nums = found.num.replace(/\+/g, '').split(',').map(n => parseInt(n.trim()));
-                }
-                
-                if (nums && nums.length >= 7) {
-                    // 取最后一个作为特码（第7个号码）
-                    let teCode = nums[nums.length - 1];
-                    
-                    // 验证特码是否有效（1-49）
-                    if (teCode >= 1 && teCode <= 49) {
-                        item.open = teCode;
-                        // item.hitNums = item.nums.includes(item.open);
-                        // let openZodiac = getZodiac(item.open);
-                        // item.hitZodiac = (item.zodiacNums || []).includes(openZodiac);
-                        item.hitNums = (item.nums || []).some(n => Number(n.num || n) === Number(item.open));
-                        item.hitZodiac = (item.zodiacNums || []).some(z => (z.zodiac || z) === getZodiac(item.open));
-                        updated = true;
-                    } else {
-                        // 特码无效，跳过
-                    }
-                } else {
-                    // 号码数量不足，跳过
-                }
-            }
-        }
-        
-        if (updated) {
-            // ★ 纯云端模式：使用统一的saveCloudData保存
-            await saveCloudData(list).catch(e => console.log("静默补全保存失败:", e.message));
-        }
-
-    } catch (e) {
-        // 补全失败，忽略
-    }
 }
 
 async function updateMarquee(latestData) {
@@ -1774,67 +1186,19 @@ async function updateMarquee(latestData) {
   }
 }
 
-// 每天9点和10点自动刷新
-function scheduleRefresh() {
-    let now = new Date();
-    let next9 = new Date();
-    next9.setHours(9, 0, 0, 0);
-    let next10 = new Date();
-    next10.setHours(18, 0, 0, 0);
-
-    let targets = [next9, next10];
-    for (let t of targets) {
-        if (t <= now) t.setDate(t.getDate() + 1);
-    }
-    let next = targets[0] < targets[1] ? targets[0] : targets[1];
-    let delay = next - now;
-
-    setTimeout(() => {
-        location.reload();
-    }, delay);
-}
-
-// ==================== 云端自动同步（JSONBin.io）====================
-
-// ⚠️ 配置：在这里填入你的 JSONBin.io API Key
-// 获取方式：https://jsonbin.io/login → 用GitHub登录 → Create New API Key
-const CLOUD_API_KEY = "$2a$10$idmr3285C98hx3Uv/D8n8.64MRmWVxMPV4LlqvqlTbLJZ85pebfCa";  // ← API Key
-const CLOUD_BIN_ID = "6a9e7340ac6210605aaeb7c2";  // ← 硬编码binId，避免重复创建
-const JSONBIN_API_URL = "https://api.jsonbin.io/v3";
-
-// 获取存储的binId（优先使用硬编码值）
-function getCloudBinId() {
-  return CLOUD_BIN_ID || "";
-}
-
-// 从云端加载历史推荐（页面打开时自动调用）- 纯云端模式
-async function loadFromCloud() {
-  // ★ 使用统一的云端读取（带内存缓存）
-  let {data} = await getCloudData();
-  return data.length > 0 ? data : null;
-}
-
 async function init(){
-    // ★ URL 参数 r=1 强制重算
     let urlParams = new URLSearchParams(location.search);
     let forceRecalc = urlParams.get('r') === '1';
+
     if (forceRecalc) {
-        try {
-            if (forceRecalc) {
-                localStorage.removeItem("cacheHistory");
-                localStorage.removeItem("cacheHistoryTime");
-                sessionStorage.removeItem('luhecai_cloud_cache');
-                console.log('✅ 已清本地缓存，将重新计算');
-                alert('✅ 已清本地缓存，将重新计算');
-            }
-        } catch(e) {
-            console.log('清空失败:', e.message);
-        }
+        localStorage.removeItem("cacheHistory");
+        localStorage.removeItem("cacheHistoryTime");
+        sessionStorage.removeItem('luhecai_cloud_cache');
+        alert('✅ 已清本地缓存，将重新计算');
     }
-    let useCache = false;  // ★ 是否使用了缓存数据
+
     let box = document.getElementById("indexOut");
-    
-    // ★ 1. 立即显示加载提示 + 从缓存显示滚动条（0ms，不等网络）
+
     const showLoading = (msg, subMsg) => {
         document.getElementById("tmOut").innerHTML = `<div style="text-align:center; padding:40px 20px;">
             <div style="font-size:28px; margin-bottom:15px;">🎯</div>
@@ -1842,80 +1206,40 @@ async function init(){
             <div style="font-size:13px; color:#888; margin-top:8px;">${subMsg}</div>
         </div>`;
     };
-    showLoading("正在初始化...", "请稍候");
-    
-    // ⚡ 立即从缓存显示滚动条（毫秒级，不等任何网络请求）
+    showLoading("正在获取推荐数据...", "请稍候");
+
+    // 先用缓存显示滚动条
     try {
         let cache = JSON.parse(localStorage.getItem("cacheHistory") || "[]");
-        if (cache && cache.length > 0) {
-            updateMarquee(cache[0]);  // 立即显示滚动条
-        }
+        if (cache.length) updateMarquee(cache[0]);
     } catch(e) {}
-    
-    // ★ 2. 加载云端历史（由步骤7统一处理，避免提前设置缓存）
-    // if (CLOUD_API_KEY) {
-    //     try { await loadFromCloud(); } catch(e) { console.log("云端加载失败:", e); }
-    // }
 
-    // ★ 3. 获取开奖数据
-    try{
-        data = await fetchData();
-        if (!data || data.length === 0) {
-            let cacheStr = localStorage.getItem("cacheHistory");
-            if (cacheStr) { data = JSON.parse(cacheStr); useCache = true; }
-        }
-    }catch(e){
-        let cacheStr = localStorage.getItem("cacheHistory");
-        if (cacheStr) { data = JSON.parse(cacheStr); useCache = true; }
+    // 拉开奖数据，失败用缓存
+    let data = await fetchData().catch(() => []);
+    if (!data || !data.length) {
+        try {
+            data = JSON.parse(localStorage.getItem("cacheHistory") || "[]");
+        } catch(e) { data = []; }
     }
-    
-    // ★ 4. 数据获取失败 → 显示错误
-    if(!data || !data.length){
+
+    if (!data.length) {
         box.innerHTML = `⚠️ 数据加载失败<br><br>
-        <div style="font-size:12px;color:#666;margin:10px 0;">
-        可能的原因：<br>• 网络连接问题<br>• 服务器暂时不可用
-        </div>
+        <div style="font-size:12px;color:#666;margin:10px 0;">网络问题或服务器不可用</div>
         <button onclick="location.reload()">🔄 重试</button>`;
         return;
     }
-    
-    // ★ 5. 用最新数据更新滚动条
-    let latest = data[0];
-    updateMarquee(latest);
-    
-    // ★ 6. 保存缓存
-    if (!useCache) { localStorage.setItem("cacheHistory", JSON.stringify(data)); }
-    
-    // ★ 7. 显示推荐（页面加载时强制云端，后续操作使用缓存）
-    showLoading("正在获取推荐数据...", "请稍候，正在连接云端");
-    
+
+    updateMarquee(data[0]);
+    localStorage.setItem("cacheHistory", JSON.stringify(data));
     try {
-        // ★ 页面加载时：先强制从云端读取（确保最新数据）
-        let {data: list, fromCache} = await getCloudData();  // 首次云端，10s内缓存
-        
-        // ★ 然后显示分析结果（这次会使用刚缓存的云端数据）
         await showTmAnalysis(forceRecalc);
-        
-        // ★ 根据实际数据来源显示提示
-        showToast(fromCache ? `✅ 数据已加载` : `✅ 数据已更新`);
+        showToast('✅ 数据已加载');
     } catch(e) {
-        console.log('init 报错:', e.message, e.stack);
-        if (e.message !== "CLOUD_ERROR") {
-            showToast(`❌ 加载失败`);
-        }
+        console.log('init 报错:', e.message);
     }
-
-    // ★ 域名检测：只有 GitHub Pages 显示三中二按钮
-    // if (location.hostname.includes('cater123478.github.io')) {
-    // // if (location.hostname.includes('23qt362943bb')) {
-    //     let btn = document.getElementById('btnSanZhongEr');
-    //     if (btn) btn.style.display = 'block';
-    // }
 }
-
 // ===== 初始化 =====
 init();
-scheduleRefresh();
 </script>
 
 </body>
