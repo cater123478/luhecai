@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: repo-commit
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
@@ -30,5 +34,6 @@ jobs:
             echo "无变化"
           else
             git commit -m "update kj.json and recommend.json $(date -u +'%Y-%m-%d %H:%M:%S')"
+            git pull --rebase origin main
             git push
           fi
