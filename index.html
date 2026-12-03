@@ -1068,11 +1068,34 @@ async function showTmHistory(){
     let box = document.getElementById('tmHistory');
     box.innerHTML = '⏳ 加载历史推荐...';
 
+    // 1. 读 recommend.json
+    let fileList = [];
+    try {
+        let res = await fetch('recommend.json?t=' + Date.now());
+        if (res.ok) {
+            let text = await res.text();
+            try {
+                let json = JSON.parse(text);
+                if (Array.isArray(json.data)) fileList = json.data;
+                else if (Array.isArray(json)) fileList = json;
+            } catch(e) {
+                text.split(/\r?\n/).forEach(line => {
+                    line = line.trim();
+                    if (!line) return;
+                    try { fileList.push(JSON.parse(line)); } catch(e) {}
+                });
+            }
+        }
+    } catch(e) {}
+
     // 2. 读 localStorage
     let localList = loadLocalRecommend();
 
     // 3. 合并：同一期以本地为准（本地是 JS 算的）
     let map = {};
+    fileList.forEach(r => {
+        if (r && r.expect) map[String(r.expect)] = r;
+    });
     localList.forEach(r => {
         if (r && r.expect) map[String(r.expect)] = r;
     });
