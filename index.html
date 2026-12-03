@@ -1157,7 +1157,11 @@ async function showTmHistory(){
 
         html += `<br>🎯 号码推荐：` + (nList.length ? nList.map(n => {
             let h = open && Number(n) === Number(open);
-            return h ? `<b style="color:#f4062a;background:#faee13;padding:1px 6px;border-radius:4px;">${n}</b>` : n;
+            if (h) {
+                let color = getBoseColor(Number(n));
+                return `<b style="color:${color || '#ff5722'};background:#fff3e0;padding:1px 6px;border-radius:4px;">${n}</b>`;
+            }
+            return n;
         }).join(' ') : `<span style="color:#999;">暂无记录</span>`);
 
         html += `<br>🐭 生肖推荐：` + (zList.length ? zList.map(z => {
@@ -1165,6 +1169,16 @@ async function showTmHistory(){
             return h ? `<b style="color:#f4062a;background:#faee13;padding:1px 6px;border-radius:4px;">${z}</b>` : z;
         }).join(' ') : `<span style="color:#999;">暂无记录</span>`);
 
+        if (open) {
+            let hitNum = nList.some(n => Number(n) === Number(open));
+            let hitZodiac = zList.includes(openZodiac);
+            html += `<br>`;
+            html += hitNum ? "✅号码命中" : "❌号码未中";
+            html += "　｜　";
+            html += hitZodiac ? "✅生肖命中" : "❌生肖未中";
+        } else {
+            html += `<br><span style="color:#999;">📌 推荐已生成，等待开奖结果</span>`;
+        }
         html += `</div><hr>`;
     });
     html += `</div>`;
