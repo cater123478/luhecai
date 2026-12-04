@@ -900,13 +900,14 @@ async function renderTm(result, currentPeriod, precomputedData = null) {
         let freq = item.freq ?? 0;
         let miss = item.miss ?? 0;
         let consec = item.consecutiveMiss ?? 0;
+        let displayNum = String(num).padStart(2, '0');
         if (debugMode) {
             return `<span style="display:inline-block;width:40px;text-align:center;vertical-align:top;margin-bottom:6px;cursor:pointer;" onclick="showNumDetail(this, '${num}', '${zodiac}', ${freq}, ${miss}, ${consec}, ${score})" title="${title}">
-                <span style="display:block;font-size:13px;line-height:1.2;">${prefix}${num}</span>
+                <span style="display:block;font-size:13px;line-height:1.2;">${prefix}${displayNum}</span>
                 <span style="display:block;font-size:10px;color:#999;line-height:1.2;">${zodiac}</span>
             </span>`;
         }
-        return `<span style="cursor:pointer" onclick="showNumDetail(this, '${num}', '${zodiac}', ${freq}, ${miss}, ${consec}, ${score})" title="${title}">${prefix}${num}</span>`;
+        return `<span style="cursor:pointer" onclick="showNumDetail(this, '${num}', '${zodiac}', ${freq}, ${miss}, ${consec}, ${score})" title="${title}">${prefix}${displayNum}</span>`;
     }).join(' ');
 
     let shownZodiacLevels = new Set();
@@ -978,12 +979,13 @@ function showNumDetail(el, num, zodiac, freq, miss, consecMiss, score) {
     // 移除其他已打开的详情框
     let old = document.getElementById('numDetailPopup');
     if (old) old.remove();
-    
+
+    let displayNum = String(num).padStart(2, '0');
     let popup = document.createElement('div');
     popup.id = 'numDetailPopup';
     popup.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border-radius:12px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,0.3);z-index:9999;text-align:center;min-width:200px;';
     popup.innerHTML = `
-        <div style="font-size:24px;font-weight:bold;color:#e74c3c;margin-bottom:10px;">${num}号（${zodiac}）</div>
+        <div style="font-size:24px;font-weight:bold;color:#e74c3c;margin-bottom:10px;">${displayNum}（${zodiac}）</div>
         <div style="color:#333;line-height:1.8;">
             频率：<b>${freq}</b> 次<br>
             总遗漏：<b>${miss}</b> 期<br>
@@ -1009,7 +1011,7 @@ function showNumDetail(el, num, zodiac, freq, miss, consecMiss, score) {
 function showZodiacDetail(el, zodiac, freq, freqRate, miss, score) {
     let old = document.getElementById('numDetailPopup');
     if (old) old.remove();
-    let nums = SHENGXIAO_MAP[zodiac] || [];
+    let nums = (SHENGXIAO_MAP[zodiac] || []).map(n => String(n).padStart(2, '0'));
     let popup = document.createElement('div');
     popup.id = 'numDetailPopup';
     popup.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border-radius:12px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,0.3);z-index:9999;text-align:center;min-width:200px;';
@@ -1189,13 +1191,14 @@ async function showTmHistory(){
             html += ` <span style="color:#999;font-size:11px;">（⏳ 开奖结果待更新）</span>`;
         }
 
-        html += `<br>🎯 号码推荐：` + (nList.length ? nList.map(n => {
-            let h = open && Number(n) === Number(open);
+        html += `<br>🎯 号码推荐：` + (nList.length ? nList.map(num => {
+            let displayNum = String(num).padStart(2, '0');
+            let h = open && Number(num) === Number(open);
             if (h) {
-                let color = getBoseColor(Number(n));
-                return `<b style="color:${color || '#ff5722'};background:#fff3e0;padding:1px 6px;border-radius:4px;">${n}</b>`;
+                let color = getBoseColor(Number(num));
+                return `<b style="color:${color || '#ff5722'};background:#fff3e0;padding:1px 6px;border-radius:4px;">${displayNum}</b>`;
             }
-            return n;
+            return displayNum;
         }).join(' ') : `<span style="color:#999;">暂无记录</span>`);
 
         html += `<br>🐭 生肖推荐：` + (zList.length ? zList.map(z => {

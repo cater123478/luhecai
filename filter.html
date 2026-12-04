@@ -1038,6 +1038,10 @@ async function genTrendRecommend() {
 
         let histHtml = recent10.map(r => {
             let actual = r.actual || '';
+            let m = actual.match(/^(.*?)(\d+)$/);
+            if (m) {
+                actual = m[1] + String(m[2]).padStart(2, '0');
+            }
             let actualZ = actual.replace(/\d+$/, '');
             let top3 = (r.zodiacs || []).slice(0, 4);
             let items = top3.map(z => {
