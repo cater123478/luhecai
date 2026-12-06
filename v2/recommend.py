@@ -336,6 +336,27 @@ def get_hot_zodiacs(history, latest_qishu, count=4):
         "displayLevels": {"core": 1, "supplement": 3},
     }, latest_qishu)
 
+def get_hot_zodiacs_3(history, latest_qishu, quotas):
+    stats = calculate_stats(history, lambda p: p["zodiacs"][6], ALL_ZODIACS)
+
+    for item in stats:
+        item["zodiac"] = item["id"]
+        item["category"] = categorize(item, ZODIAC_THRESHOLDS)
+        item["isWarmingUp"] = is_warming_up(item)
+        recent_penalty = (2 - item["miss"]) * 5 if item["miss"] <= 2 else 0
+        item["score"] = item["freq"] * SCORE_FREQ_WEIGHT + (item["miss"] ** 0.5) * SCORE_MISS_WEIGHT - recent_penalty
+
+    def score_fn(item):
+        recent_penalty = (2 - item["miss"]) * 5 if item["miss"] <= 2 else 0
+        return item["freq"] * SCORE_FREQ_WEIGHT + (item["miss"] ** 0.5) * SCORE_MISS_WEIGHT - recent_penalty
+
+    return unified_select(stats, {
+        "count": 3,
+        "quotas": quotas,          # 3warm 或 2warm1cold
+        "scoreFn": score_fn,
+        "shuffle": False,
+        "displayLevels": {"core": 1, "supplement": 3},
+    }, latest_qishu)
 
 def main():
     old_kj = load_jsonl(KJ_FILE)
@@ -383,10 +404,12 @@ def main():
         for item in kj
     ]
     hot_zodiacs = get_hot_zodiacs(history, latest_qishu, 4)
+    hot_zodiacs_3 = get_hot_zodiacs_3(history, latest_qishu, {"overheat": 0, "hot": 0, "warm": 2, "cold": 1})
 
     record = {
         "expect": current_period,
         "zodiacNums": [z["zodiac"] for z in hot_zodiacs],
+        "zodiacTop3": [z["zodiac"] for z in hot_zodiacs_3],
         "date": now_beijing(),
     }
 

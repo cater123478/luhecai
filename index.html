@@ -221,10 +221,11 @@ function formatNums(nums) {
     let arr = nums.split(",");
     return arr.map((n, idx) => {
         let num = parseInt(n);
+        let displayNum = String(num).padStart(2, '0');
         let zodiac = getZodiac(num);
         let color = getBoseColor(num);
         let cls = idx === arr.length - 1 ? 'mq-num mq-tm' : 'mq-num mq-normal';
-        return `<span class="${cls}" style="${color ? 'background:'+color : ''}">${num}(${zodiac})</span>`;
+        return `<span class="${cls}" style="${color ? 'background:'+color : ''}">${displayNum}(${zodiac})</span>`;
     }).join("");
 }
 
@@ -965,9 +966,11 @@ async function renderTm(result, currentPeriod, precomputedData = null) {
         🔧 <b>生肖</b> cold 选中: ${fmt(dz.cold, dzp.cold)}
         </small>`;
     }
+    let now = new Date();
+    let dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
     document.getElementById("tmOut").innerHTML = `
     <div class="card tm">
-    🔥 当前${currentPeriod}期分析<br><br>
+    🔥 当前 ${dateStr} ${parseInt(String(currentPeriod).slice(-3), 10)}期分析<br><br>
     🎯 号码推荐：<span style="word-break:break-all;">${numsHtml}</span><br><br>
     🐭 生肖推荐：<span style="word-break:break-all;">${zodiacHtml}</span><br>
     ${debugHtml}
@@ -1184,9 +1187,11 @@ async function showTmHistory(){
         let zList = normalizeZodiacList(rec.zodiacNums);
         let nList = normalizeNumList(rec.nums);
 
-        html += `<div style="margin-bottom:10px;">${parseInt(String(rec.expect).slice(-3), 10)}期`;
+        let dateStr = rec.date ? String(rec.date).slice(5, 10) : '';
+        html += `<div style="margin-bottom:10px;">${dateStr ? dateStr + ' ' : ''}${parseInt(String(rec.expect).slice(-3), 10)}期`;
         if (open) {
-            html += ` <span style="color:#999;font-size:11px;">开奖：${open}（${openZodiac}）</span>`;
+            let displayNum = String(open).padStart(2, '0');
+            html += ` <span style="color:#999;font-size:11px;">开奖：${displayNum}（${openZodiac}）</span>`;
         } else {
             html += ` <span style="color:#999;font-size:11px;">（⏳ 开奖结果待更新）</span>`;
         }

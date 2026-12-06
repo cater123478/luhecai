@@ -212,18 +212,26 @@ async function showRecommend(kjList) {
         let open = kj.open;
         let openZodiac = kj.openZodiac;
         let zList = normalizeZodiacList(rec.zodiacNums);
-        let hitZodiac = openZodiac && zList.includes(openZodiac);
+        let zListTop3 = normalizeZodiacList(rec.zodiacTop3);
+        /*let hitZodiac = openZodiac && zList.includes(openZodiac);*/
 
         html += `<div class="rec-row">`;
-        html += `<b>${rec.expect}期</b> `;
+        let dateStr = rec.date ? String(rec.date).slice(5, 10) : '';
+        html += `<div style="margin-bottom:10px;"><b>${dateStr ? dateStr + ' ' : ''}${parseInt(String(rec.expect).slice(-3), 10)}期</b>`;
+        /*html += `<b>${rec.expect}期</b> `;*/
         if(open){
             html += `<span style="color:#999;font-size:12px;">开奖 ${open}（${openZodiac}）</span> `;
             /*html += hitZodiac ? '<span class="rec-hit">✅生肖命中</span>' : '<span class="rec-miss">❌生肖未中</span>';*/
         }else{
-            html += `<span style="color:#0d93ea;font-size:12px;">待开奖</span>`;
+            html += `<span style="color:#0d93ea;font-size:12px;margin-left: 5px">当前期待开奖</span>`;
         }
         html += `<br>🐭 生肖推荐：`;
         html += zList.map(z => {
+            let hit = openZodiac && z === openZodiac;
+            return hit ? `<span class="rec-hit">${z}</span>` : z;
+        }).join(' ');
+        html += `&nbsp;&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;&nbsp;`;
+        html += zListTop3.map(z => {
             let hit = openZodiac && z === openZodiac;
             return hit ? `<span class="rec-hit">${z}</span>` : z;
         }).join(' ');
