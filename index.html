@@ -110,7 +110,7 @@ h2{text-align:center;margin-bottom:5px;}
   <div id="marqueeText" class="marquee-text"></div>
 </div>
 <h2>🔥 玩彩小助手</h2>
-<div id="clocktitle"></div>
+<!--<div id="clocktitle"></div>
 <script>
 // 卡片渲染完，启动时钟
 const updateClock = () => {
@@ -119,7 +119,7 @@ if (el) el.textContent = new Date().toLocaleString('zh-CN');
 };
 updateClock();
 if (!window.clockTimer) window.clockTimer = setInterval(updateClock, 1000);
-</script>
+</script>-->
 <!--<button class="btn btn-rec" onclick="generateBets()">💰 生成投注方案</button>-->
 <button class="btn btn-tm" onclick="showTmHistory()">📊 历史投注结果</button>
 <button class="btn btn-data" onclick="loadHistory()">📥 获取历史开奖数据</button>
@@ -1187,8 +1187,9 @@ async function showTmHistory(){
         let zList = normalizeZodiacList(rec.zodiacNums);
         let nList = normalizeNumList(rec.nums);
 
-        let dateStr = rec.date ? String(rec.date).slice(5, 10) : '';
-        html += `<div style="margin-bottom:10px;">${dateStr ? dateStr + ' ' : ''}${parseInt(String(rec.expect).slice(-3), 10)}期`;
+        /*let dateStr = rec.date ? String(rec.date).slice(5, 10) : '';
+        html += `<div style="margin-bottom:10px;">${dateStr ? dateStr + ' ' : ''}${parseInt(String(rec.expect).slice(-3), 10)}期`;*/
+        html += `<div style="margin-bottom:10px;">${parseInt(String(rec.expect).slice(-3), 10)}期`;
         if (open) {
             let displayNum = String(open).padStart(2, '0');
             html += ` <span style="color:#999;font-size:11px;">开奖：${displayNum}（${openZodiac}）</span>`;

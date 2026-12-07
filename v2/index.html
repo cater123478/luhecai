@@ -29,7 +29,7 @@ h2{text-align:center;margin-bottom:5px;}
 <body>
 <div class="marquee"><div id="marqueeText" class="marquee-text"></div></div>
 <h2>🔥 玩彩小助手②</h2>
-<div id="clocktitle"></div>
+<!--<div id="clocktitle"></div>
 <script>
 // 卡片渲染完，启动时钟
 const updateClock = () => {
@@ -38,7 +38,7 @@ if (el) el.textContent = new Date().toLocaleString('zh-CN');
 };
 updateClock();
 if (!window.clockTimer) window.clockTimer = setInterval(updateClock, 1000);
-</script>
+</script>-->
 <button class="btn btn-data" onclick="loadHistory()">📥 获取历史开奖数据</button>
 
 <div style="display:flex;gap:10px;margin-top:10px;">
@@ -116,10 +116,11 @@ async function fetchRecommend(){ return await fetchJsonl(RECOMMEND_FILE); }
 function formatNums(nums){
     return nums.split(',').map((n,idx)=>{
         let num = parseInt(n);
+        let displayNum = String(num).padStart(2, '0');
         let zodiac = getZodiac(num);
         let color = getBoseColor(num);
         let cls = idx === nums.split(',').length - 1 ? 'mq-num mq-tm' : 'mq-num mq-normal';
-        return `<span class="${cls}" style="${color?'background:'+color:''}">${num}(${zodiac})</span>`;
+        return `<span class="${cls}" style="${color?'background:'+color:''}">${displayNum}(${zodiac})</span>`;
     }).join('');
 }
 
@@ -206,7 +207,10 @@ async function showRecommend(kjList) {
         return;
     }
 
-    let html = `<div class="card tm">📊 推荐与命中（最近10期）<br><br>`;
+    let now = new Date();
+    let dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+    let currPeriod = parseInt(String(recList[0].expect).slice(-3), 10)
+    let html = `<div class="card tm">📊 当前 ${dateStr} ${currPeriod}期推荐&开奖<br><br>`;
     recList.forEach(rec=>{
         let kj = kjMap[String(rec.expect)] || {};
         let open = kj.open;
@@ -216,11 +220,12 @@ async function showRecommend(kjList) {
         /*let hitZodiac = openZodiac && zList.includes(openZodiac);*/
 
         html += `<div class="rec-row">`;
-        let dateStr = rec.date ? String(rec.date).slice(5, 10) : '';
-        html += `<div style="margin-bottom:10px;"><b>${dateStr ? dateStr + ' ' : ''}${parseInt(String(rec.expect).slice(-3), 10)}期</b>`;
-        /*html += `<b>${rec.expect}期</b> `;*/
+        /*let dateStr = rec.date ? String(rec.date).slice(5, 10) : '';
+        html += `<div style="margin-bottom:10px;"><b>${dateStr ? dateStr + ' ' : ''}${parseInt(String(rec.expect).slice(-3), 10)}期</b>`;*/
+        html += `<b>${parseInt(String(rec.expect).slice(-3), 10)}期</b> `;
         if(open){
-            html += `<span style="color:#999;font-size:12px;">开奖 ${open}（${openZodiac}）</span> `;
+            let displayNum = String(open).padStart(2, '0');
+            html += `<span style="color:#999;font-size:12px;">开奖 ${displayNum}（${openZodiac}）</span> `;
             /*html += hitZodiac ? '<span class="rec-hit">✅生肖命中</span>' : '<span class="rec-miss">❌生肖未中</span>';*/
         }else{
             html += `<span style="color:#0d93ea;font-size:12px;margin-left: 5px">当前期待开奖</span>`;
