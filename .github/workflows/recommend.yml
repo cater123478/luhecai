@@ -2,7 +2,7 @@ name: Recommend
 
 on:
   schedule:
-    - cron: "38 2,21 * * *"   # 每天 UTC 14:00（北京 22:00）
+    - cron: "38 2,11,21 * * *"   # 每天 UTC 14:00（北京 22:00）
   workflow_dispatch: {}
 
 permissions:
