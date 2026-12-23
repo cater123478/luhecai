@@ -975,7 +975,7 @@ async function loadRecent30(limit = RECENT_LIMIT, force = false) {
 
     if (statsEl) {
         statsEl.innerHTML = `<div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">最新年份 ${maxYear || '—'}，共 ${count} 期</div>
-            <div style="margin-top:4px;"><b>近10期：</b>${fmtDimStats(calcDimStats(records.slice(0, 10)))}</div>
+            <div style="margin-top:4px;"><b>近10期：</b>${fmtDimStats(calcDimStats(records.slice(0, 10)))}</div><br>
             <div><b>历史期：</b>${fmtDimStats(calcDimStats(records))}</div>`;
     }
 }
