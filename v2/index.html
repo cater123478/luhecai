@@ -169,8 +169,8 @@ async function loadHistory(){
         let nums = String(item.num).split(',').map(Number);
         let display = nums.map(n=>{
             let color = getBoseColor(n);
-            n = n.toString().padStart(2,'0');
-            return `<span style="color:${color}">${n}(${getZodiac(n)})</span>`;
+            let displayNum = n.toString().padStart(2,'0');
+            return `<span style="color:${color}">${displayNum}(${getZodiac(n)})</span>`;
         }).join(' ');
         html += `<b>${parseInt(String(item.qishu).slice(-3),10)}期</b> <span style="white-space:nowrap;">${display}</span><br><br>`;
     });
