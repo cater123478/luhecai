@@ -622,11 +622,12 @@ async function unifiedSelect(statsData, config = {}, rotateFactor = 0) {
 
         // 轮换窗口，pool候选，maxCount配额，rotateFactor上一期期号
         let picks;
+        let start = 0;
         if (pool.length > maxCount) {
             let maxStart = pool.length - maxCount;
             // ★ 号码步长3，生肖步长1
             let step = (debugKey === 'num') ? 3 : 1;
-            let start = (rotateFactor * step) % (maxStart + 1);
+            start = (rotateFactor * step) % (maxStart + 1);
             picks = pool.slice(start, start + maxCount);
         } else {
             picks = pool.slice(0, maxCount);
@@ -664,7 +665,8 @@ async function unifiedSelect(statsData, config = {}, rotateFactor = 0) {
         }
         if (debugKey === 'zodiac') {
             if (!window.debugZodiacPool) window.debugZodiacPool = {};
-            window.debugZodiacPool[category] = pool.map(p => p.id);
+            // window.debugZodiacPool[category] = pool.map(p => p.id);
+            window.debugZodiacPool[category] = pool.slice(start).concat(pool.slice(0, start)).map(p => p.id);
         }
         return picks;
     }
